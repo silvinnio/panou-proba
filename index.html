@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Probă panou Homey</title>
 <style>
-/* Pagină de probă, doar citire. Nu scrie nimic în Homey. */
+/* Pagină de probă. Pașii 1-2: doar citire. Pasul 3 (buton separat): o singură comandă aprobată, on/off pe o lumină aleasă. */
 :root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
 body{margin:0;padding:16px;max-width:760px;margin-inline:auto}
 h1{font-size:24px;margin:0 0 4px}
@@ -21,8 +21,8 @@ li{padding:8px;border:1px solid #8886;border-radius:6px;margin:6px 0;overflow-wr
 <script src="https://cdn.athom.com/homey-api/3.21.3.js"></script>
 </head>
 <body>
-<h1>Probă conectare Homey (doar citire)</h1>
-<p>Verifică dacă un client Web API înregistrat de tine la Athom permite autentificarea cu contul Homey și accesul la hub prin cloud. Nu comandă nimic și nu scrie nimic.</p>
+<h1>Probă conectare Homey</h1>
+<p>Verifică dacă un client Web API înregistrat de tine la Athom permite autentificarea cu contul Homey și accesul la hub prin cloud. Butonul 2 doar citește. Butonul 3 face o singură comandă de probă, aprobată: aprinde lumina aleasă, citește înapoi, o stinge după 5 secunde.</p>
 <p class="warn">Pagina nu conține niciun secret în cod. ID-ul și secretul clientului le introduci tu, o singură dată, și rămân doar în acest browser, pe acest telefon (localStorage). „Deconectare” le șterge.</p>
 <label for="cid">ID client</label><input id="cid" autocomplete="off">
 <label for="cs">Secret client</label><input id="cs" type="password" autocomplete="off">
@@ -30,19 +30,43 @@ li{padding:8px;border:1px solid #8886;border-radius:6px;margin:6px 0;overflow-wr
 <label for="sc">Scopuri cerute (separate prin virgulă; gol = cele ale clientului)</label><input id="sc" placeholder="homey.device.readonly,homey.zone.readonly">
 <label for="app">Aplicația de probat</label><input id="app" value="com.silvinnio.climate">
 <label for="ap">Calea GET în aplicație (doar citire; ex. /mode, /settings, /plans)</label><input id="ap" value="/mode">
-<div><button id="go" type="button">1. Autentificare cu contul Homey</button><button id="run" type="button">2. Rulează probele</button><button id="out" type="button">Deconectare</button></div>
+<label for="dn">Numele exact al luminii pentru proba de comandă</label><input id="dn" value="Led Birou">
+<div><button id="go" type="button">1. Autentificare cu contul Homey</button><button id="run" type="button">2. Rulează probele</button><button id="cmd" type="button">3. Probă comandă (aprinde 5 s)</button><button id="out" type="button">Deconectare</button></div>
 <ol id="log"></ol>
 <script>
 {
 const $=id=>document.getElementById(id), log=$('log');
 const S=localStorage;
-for(const k of ['cid','cs','ru','sc','app','ap']){if(S.getItem('p_'+k)!=null)$(k).value=S.getItem('p_'+k);$(k).addEventListener('input',()=>S.setItem('p_'+k,$(k).value))}
+for(const k of ['cid','cs','ru','sc','app','ap','dn']){if(S.getItem('p_'+k)!=null)$(k).value=S.getItem('p_'+k);$(k).addEventListener('input',()=>S.setItem('p_'+k,$(k).value))}
 if(!$('ru').value)$('ru').value=location.origin+location.pathname;
 const add=(t,c='wait')=>{const li=document.createElement('li');li.className=c;li.textContent=t;log.appendChild(li);return li};
 const set=(li,t,c)=>{li.textContent=t;li.className=c};
 const mk=()=>new AthomCloudAPI({clientId:$('cid').value.trim(),clientSecret:$('cs').value.trim(),redirectUrl:$('ru').value.trim()});
 async function step(name,fn){const li=add(name+' …');try{const r=await fn();set(li,'PASS · '+name+(r?' · '+r:''),'ok');return true}catch(e){set(li,'FAIL · '+name+' · '+(e&&e.message||e),'fail');return false}}
 $('go').onclick=()=>{try{const api=mk();const scopes=$('sc').value.split(',').map(s=>s.trim()).filter(Boolean);location.href=api.getLoginUrl(scopes.length?{scopes}:{})}catch(e){add('FAIL · '+e.message,'fail')}};
+
+$('cmd').onclick=async()=>{
+log.innerHTML='';
+if(typeof AthomCloudAPI==='undefined'){add('FAIL · biblioteca homey-api nu s-a încărcat','fail');return}
+const api=mk();let user,homey,hapi,dev,inst,t0,off=false;const ev=[];
+if(!await step('Sesiune (cloud)',async()=>{if(!await api.isLoggedIn()){if(api.hasAuthorizationCode()){await api.authenticateWithAuthorizationCode();history.replaceState(null,'',location.pathname)}else throw new Error('Apasă mai întâi „1. Autentificare” (cu scopul homey.device.control)')}user=await api.getAuthenticatedUser();const h=await user.getHomeys();homey=h[0];hapi=await homey.authenticate({strategy:[HomeyAPI.DISCOVERY_STRATEGIES.CLOUD]});return 'strategie: '+hapi.strategyId}))return;
+if(!await step('Găsește dispozitivul „'+$('dn').value+'” (nume exact, onoff)',async()=>{const d=await hapi.devices.getDevices();const m=Object.values(d).filter(x=>x.name===$('dn').value.trim());if(m.length!==1)throw new Error('găsite '+m.length+' dispozitive cu acest nume; oprit');dev=m[0];if(!(dev.capabilities||[]).includes('onoff'))throw new Error('nu are onoff');if(dev.class!=='light')throw new Error('clasa este '+dev.class+', nu light; oprit');if(dev.capabilitiesObj.onoff.value!==false)throw new Error('lumina e deja aprinsă; oprit, nu comand nimic');return 'clasa light, stare inițială: stins'}))return;
+await step('Ascultă evenimente în timp real (cloud)',async()=>{inst=dev.makeCapabilityInstance('onoff',v=>{ev.push({v,ms:Date.now()-(t0||Date.now())})});return 'abonat'});
+let sent=false;
+try{
+await step('COMANDĂ: onoff = true',async()=>{t0=Date.now();sent=true;await dev.setCapabilityValue({capabilityId:'onoff',value:true});return 'acceptată în '+(Date.now()-t0)+' ms'});
+await new Promise(r=>setTimeout(r,2000));
+await step('Citire înapoi după 2 s',async()=>{const d=await hapi.devices.getDevice({id:dev.id});return 'onoff='+d.capabilitiesObj.onoff.value+(d.capabilitiesObj.onoff.value===true?'':' (NU a confirmat)')});
+await new Promise(r=>setTimeout(r,3000));
+}finally{
+if(sent)await step('COMANDĂ: onoff = false (stingere)',async()=>{await dev.setCapabilityValue({capabilityId:'onoff',value:false});off=true;return 'trimisă'});
+}
+await new Promise(r=>setTimeout(r,2000));
+await step('Citire finală',async()=>{const d=await hapi.devices.getDevice({id:dev.id});return 'onoff='+d.capabilitiesObj.onoff.value+(d.capabilitiesObj.onoff.value===false?'':' ATENȚIE: nu e stins, stinge manual')});
+await step('Evenimente primite în timp real',async()=>{if(!ev.length)throw new Error('niciun eveniment prin cloud');return ev.map(e=>e.v+' @'+e.ms+' ms').join('; ')});
+try{inst&&inst.destroy()}catch(e){}
+add('Gata. Copiază toate liniile și trimite-le în fir.','ok');
+};
 $('out').onclick=async()=>{try{await mk().logout()}catch(e){}S.clear();location.href=location.pathname};
 $('run').onclick=async()=>{
 log.innerHTML='';
