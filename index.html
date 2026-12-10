@@ -22,7 +22,7 @@ li{padding:8px;border:1px solid #8886;border-radius:6px;margin:6px 0;overflow-wr
 </head>
 <body>
 <h1>Probă conectare Homey</h1>
-<p>Verifică dacă un client Web API înregistrat de tine la Athom permite autentificarea cu contul Homey și accesul la hub prin cloud. Butonul 2 doar citește. Butonul 3 face o singură comandă de probă, aprobată: aprinde lumina aleasă, citește înapoi, o stinge după 5 secunde.</p>
+<p>Verifică dacă un client Web API înregistrat de tine la Athom permite autentificarea cu contul Homey și accesul la hub prin cloud. Butonul 2 doar citește. Butonul 3 face o singură comandă de probă, aprobată: aprinde lumina aleasă, citește înapoi, o stinge după 5 secunde. Butonul 4 trimite doar mesaje de probă aplicației „Panou Casă” și nu comandă nimic.</p>
 <p class="warn">Pagina nu conține niciun secret în cod. ID-ul și secretul clientului le introduci tu, o singură dată, și rămân doar în acest browser, pe acest telefon (localStorage). „Deconectare” le șterge.</p>
 <label for="cid">ID client</label><input id="cid" autocomplete="off">
 <label for="cs">Secret client</label><input id="cs" type="password" autocomplete="off">
@@ -31,7 +31,7 @@ li{padding:8px;border:1px solid #8886;border-radius:6px;margin:6px 0;overflow-wr
 <label for="app">Aplicația de probat</label><input id="app" value="com.silvinnio.climate">
 <label for="ap">Calea GET în aplicație (doar citire; ex. /mode, /settings, /plans)</label><input id="ap" value="/mode">
 <label for="dn">Numele exact al luminii pentru proba de comandă</label><input id="dn" value="Led Birou">
-<div><button id="go" type="button">1. Autentificare cu contul Homey</button><button id="run" type="button">2. Rulează probele</button><button id="cmd" type="button">3. Probă comandă (aprinde 5 s)</button><button id="out" type="button">Deconectare</button></div>
+<div><button id="go" type="button">1. Autentificare cu contul Homey</button><button id="run" type="button">2. Rulează probele</button><button id="cmd" type="button">3. Probă comandă (aprinde 5 s)</button><button id="mbx" type="button">4. Probă mailbox (fără comenzi)</button><button id="out" type="button">Deconectare</button></div>
 <ol id="log"></ol>
 <script>
 {
@@ -49,7 +49,7 @@ $('cmd').onclick=async()=>{
 log.innerHTML='';
 if(typeof AthomCloudAPI==='undefined'){add('FAIL · biblioteca homey-api nu s-a încărcat','fail');return}
 const api=mk();let user,homey,hapi,dev,inst,t0,off=false;const ev=[];
-if(!await step('Sesiune (cloud)',async()=>{if(api.hasAuthorizationCode()){await api.authenticateWithAuthorizationCode();history.replaceState(null,'',location.pathname)}else if(!await api.isLoggedIn())throw new Error('Apasă mai întâi „1. Autentificare” (cu scopul homey.device.control)');user=await api.getAuthenticatedUser();const h=await user.getHomeys();homey=h[0];hapi=await homey.authenticate({strategy:[HomeyAPI.DISCOVERY_STRATEGIES.CLOUD]});return 'strategie: '+hapi.strategyId}))return;
+if(!await step('Sesiune (cloud)',async()=>{if(api.hasAuthorizationCode()){await api.authenticateWithAuthorizationCode();history.replaceState(null,'',location.pathname)}else if(!await api.isLoggedIn())throw new Error('Apasă mai întâi „1. Autentificare” (cu scopul homey.device.control)');user=await api.getAuthenticatedUser();const h=await user.getHomeys();if(!h.length)throw new Error('Lista de hub-uri e goală: tokenul nu are scopul pentru hub. Lasă „Scopuri cerute” GOL și apasă din nou 1.');homey=h[0];hapi=await homey.authenticate({strategy:[HomeyAPI.DISCOVERY_STRATEGIES.CLOUD]});return 'utilizator: '+(user.fullname||user.email||'?')+' · strategie: '+hapi.strategyId}))return;
 if(!await step('Găsește dispozitivul „'+$('dn').value+'” (nume exact, onoff)',async()=>{const d=await hapi.devices.getDevices();const m=Object.values(d).filter(x=>x.name===$('dn').value.trim());if(m.length!==1)throw new Error('găsite '+m.length+' dispozitive cu acest nume; oprit');dev=m[0];if(!(dev.capabilities||[]).includes('onoff'))throw new Error('nu are onoff');if(!['light','socket'].includes(dev.class))throw new Error('clasa este '+dev.class+', nu light/socket; oprit');if(dev.capabilitiesObj.onoff.value!==false)throw new Error('lumina e deja aprinsă; oprit, nu comand nimic');return 'clasa '+dev.class+' (priză setată ca lumină), stare inițială: stins'}))return;
 await step('Ascultă evenimente în timp real (cloud)',async()=>{inst=dev.makeCapabilityInstance('onoff',v=>{ev.push({v,ms:Date.now()-(t0||Date.now())})});return 'abonat'});
 let sent=false;
@@ -65,6 +65,29 @@ await new Promise(r=>setTimeout(r,2000));
 await step('Citire finală',async()=>{const d=await hapi.devices.getDevice({id:dev.id});return 'onoff='+d.capabilitiesObj.onoff.value+(d.capabilitiesObj.onoff.value===false?'':' ATENȚIE: nu e stins, stinge manual')});
 await step('Evenimente primite în timp real',async()=>{if(!ev.length)throw new Error('niciun eveniment prin cloud');return ev.map(e=>e.v+' @'+e.ms+' ms').join('; ')});
 try{inst&&inst.destroy()}catch(e){}
+add('Gata. Copiază toate liniile și trimite-le în fir.','ok');
+};
+
+$('mbx').onclick=async()=>{
+log.innerHTML='';
+if(typeof AthomCloudAPI==='undefined'){add('FAIL · biblioteca homey-api nu s-a încărcat','fail');return}
+const api=mk();let user,homey,hapi,dev;const evs=[];
+if(!await step('Sesiune (cloud)',async()=>{if(api.hasAuthorizationCode()){await api.authenticateWithAuthorizationCode();history.replaceState(null,'',location.pathname)}else if(!await api.isLoggedIn())throw new Error('Apasă mai întâi „1. Autentificare” (câmpul de scopuri gol)');user=await api.getAuthenticatedUser();const h=await user.getHomeys();if(!h.length)throw new Error('Lista de hub-uri e goală: lasă „Scopuri cerute” GOL și apasă din nou 1.');homey=h[0];hapi=await homey.authenticate({strategy:[HomeyAPI.DISCOVERY_STRATEGIES.CLOUD]});return 'utilizator: '+(user.fullname||user.email||'?')+' · strategie: '+hapi.strategyId}))return;
+if(!await step('Găsește dispozitivul mailbox al aplicației Panou Casă',async()=>{const d=await hapi.devices.getDevices();const m=Object.values(d).filter(x=>String(x.driverId||'').includes('com.silvinnio.panou')&&(x.capabilities||[]).includes('panel_request'));if(m.length!==1)throw new Error('găsite '+m.length+' (aplicația e instalată și dispozitivul adăugat?)');dev=m[0];return dev.name}))return;
+if(!await step('Abonare la evenimente, așteptată înainte de trimitere',async()=>{const t=Date.now();await dev.connect();dev.on('capability',e=>{if(e&&e.capabilityId==='panel_response')evs.push({at:Date.now(),v:e.value})});return 'gata în '+(Date.now()-t)+' ms'}))return;
+const rid=()=>Math.random().toString(36).slice(2,10);
+async function send(op,data){const id=rid();const req=JSON.stringify({id,op,from:user.fullname||'',ts:Date.now(),data});const t=Date.now();await dev.setCapabilityValue({capabilityId:'panel_request',value:req});const tw=Date.now()-t;
+for(let i=0;i<50;i++){const e=evs.find(x=>{try{return JSON.parse(x.v).id===id}catch(_){return false}});if(e)return{via:'eveniment',ms:e.at-t,tw,r:JSON.parse(e.v),len:req.length};
+if(i%10===9){const dd=await hapi.devices.getDevice({id:dev.id});const v=dd.capabilitiesObj&&dd.capabilitiesObj.panel_response&&dd.capabilitiesObj.panel_response.value;try{const r=JSON.parse(v);if(r.id===id)return{via:'citire',ms:Date.now()-t,tw,r,len:req.length}}catch(_){}}
+await new Promise(r=>setTimeout(r,100))}
+throw new Error('fără răspuns în 5 s (scriere acceptată în '+tw+' ms; lungime '+req.length+')')}
+const fmt=x=>'răspuns prin '+x.via+' în '+x.ms+' ms (scriere '+x.tw+' ms) · ok='+x.r.ok+' · seq='+x.r.seq+(x.r.echoLen?' · ecou '+x.r.echoLen+' caractere':'')+(x.r.error?' · '+x.r.error:'');
+await step('A–C: ping scurt',async()=>fmt(await send('ping','x')));
+await step('Operație nepermisă (trebuie refuzată de aplicație)',async()=>{const x=await send('test_refuz','x');if(x.r.ok)throw new Error('aplicația a acceptat o operație nepermisă');return fmt(x)});
+for(const n of [200,2000,8000])await step('D: text de '+n+' caractere',async()=>fmt(await send('ping','y'.repeat(n))));
+await step('E: două cereri trimise simultan',async()=>{const [a,b]=await Promise.all([send('ping','a'),send('ping','b')]);return '1) '+fmt(a)+' | 2) '+fmt(b)});
+add('Evenimente panel_response primite: '+evs.length,'ok');
+try{await dev.disconnect()}catch(e){}
 add('Gata. Copiază toate liniile și trimite-le în fir.','ok');
 };
 $('out').onclick=async()=>{try{await mk().logout()}catch(e){}S.clear();location.href=location.pathname};
