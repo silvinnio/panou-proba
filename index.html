@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Probă conectare Homey</title>
+<title>Probă panou Homey</title>
 <style>
 /* Pagină de probă, doar citire. Nu scrie nimic în Homey. */
 :root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
@@ -23,19 +23,20 @@ li{padding:8px;border:1px solid #8886;border-radius:6px;margin:6px 0;overflow-wr
 <body>
 <h1>Probă conectare Homey (doar citire)</h1>
 <p>Verifică dacă un client Web API înregistrat de tine la Athom permite autentificarea cu contul Homey și accesul la hub prin cloud. Nu comandă nimic și nu scrie nimic.</p>
-<p class="warn">Folosește doar pe calculatorul tău, la adresa locală de mai jos. Secretul clientului e introdus aici doar pentru probă și rămâne în această fereastră (sessionStorage). Nu pune pagina pe internet cu secretul în ea.</p>
+<p class="warn">Pagina nu conține niciun secret în cod. ID-ul și secretul clientului le introduci tu, o singură dată, și rămân doar în acest browser, pe acest telefon (localStorage). „Deconectare” le șterge.</p>
 <label for="cid">ID client</label><input id="cid" autocomplete="off">
 <label for="cs">Secret client</label><input id="cs" type="password" autocomplete="off">
 <label for="ru">Adresa de întoarcere (trebuie să fie identică cu cea din Developer Tools)</label><input id="ru">
 <label for="sc">Scopuri cerute (separate prin virgulă; gol = cele ale clientului)</label><input id="sc" placeholder="homey.device.readonly,homey.zone.readonly">
-<label for="app">Aplicația de probat (GET /)</label><input id="app" value="com.silvinnio.climate">
+<label for="app">Aplicația de probat</label><input id="app" value="com.silvinnio.climate">
+<label for="ap">Calea GET în aplicație (doar citire; ex. /mode, /settings, /plans)</label><input id="ap" value="/mode">
 <div><button id="go" type="button">1. Autentificare cu contul Homey</button><button id="run" type="button">2. Rulează probele</button><button id="out" type="button">Deconectare</button></div>
 <ol id="log"></ol>
 <script>
 {
 const $=id=>document.getElementById(id), log=$('log');
-const S=sessionStorage;
-for(const k of ['cid','cs','ru','sc','app']){if(S.getItem('p_'+k)!=null)$(k).value=S.getItem('p_'+k);$(k).addEventListener('input',()=>S.setItem('p_'+k,$(k).value))}
+const S=localStorage;
+for(const k of ['cid','cs','ru','sc','app','ap']){if(S.getItem('p_'+k)!=null)$(k).value=S.getItem('p_'+k);$(k).addEventListener('input',()=>S.setItem('p_'+k,$(k).value))}
 if(!$('ru').value)$('ru').value=location.origin+location.pathname;
 const add=(t,c='wait')=>{const li=document.createElement('li');li.className=c;li.textContent=t;log.appendChild(li);return li};
 const set=(li,t,c)=>{li.textContent=t;li.className=c};
@@ -54,7 +55,7 @@ if(!await step('Sesiune pe hub, prin cloud (strategia CLOUD)',async()=>{hapi=awa
 await step('Zone (citire)',async()=>{const z=await hapi.zones.getZones();return Object.keys(z).length+' zone'});
 await step('Dispozitive (citire)',async()=>{const d=await hapi.devices.getDevices();return Object.keys(d).length+' dispozitive'});
 await step('Variabile Logic (citire)',async()=>{const v=await hapi.logic.getVariables();return Object.keys(v).length+' variabile'});
-await step('API-ul aplicației '+$('app').value+' prin cloud (GET /)',async()=>{const app=await hapi.apps.getApp({id:$('app').value});const r=await app.get({path:'/'});return 'răspuns: '+JSON.stringify(r).slice(0,160)});
+await step('API-ul aplicației '+$('app').value+' prin cloud (GET '+$('ap').value+')',async()=>{const app=await hapi.apps.getApp({id:$('app').value});const r=await app.get({path:$('ap').value});return 'răspuns: '+JSON.stringify(r).slice(0,160)});
 await step('Strategie automată (poate alege direct rețeaua locală acasă)',async()=>{const h2=await homey.authenticate();return 'strategie: '+h2.strategyId});
 add('Gata. Copiază toate liniile de mai sus și trimite-le în fir.','ok');
 };
