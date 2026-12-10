@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probă conectare Homey</title>
+<style>
+/* Pagină de probă, doar citire. Nu scrie nimic în Homey. */
+:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}
+body{margin:0;padding:16px;max-width:760px;margin-inline:auto}
+h1{font-size:24px;margin:0 0 4px}
+label{display:block;margin:10px 0 2px;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:8px;font:16px monospace}
+button{min-height:44px;padding:0 16px;margin:10px 8px 0 0;font:600 16px system-ui;cursor:pointer}
+.warn{border:1px solid #e8251a;padding:8px;border-radius:6px;font-size:14px}
+ol{padding-left:0;list-style:none}
+li{padding:8px;border:1px solid #8886;border-radius:6px;margin:6px 0;overflow-wrap:anywhere}
+.ok{border-color:#2a8a2a}.fail{border-color:#e8251a}.wait{opacity:.7}
+</style>
+<!-- Versiunea bibliotecii e fixată; dacă nu se încarcă, citește consola browserului (F12). -->
+<script src="https://cdn.athom.com/homey-api/3.21.3.js"></script>
+</head>
+<body>
+<h1>Probă conectare Homey (doar citire)</h1>
+<p>Verifică dacă un client Web API înregistrat de tine la Athom permite autentificarea cu contul Homey și accesul la hub prin cloud. Nu comandă nimic și nu scrie nimic.</p>
+<p class="warn">Folosește doar pe calculatorul tău, la adresa locală de mai jos. Secretul clientului e introdus aici doar pentru probă și rămâne în această fereastră (sessionStorage). Nu pune pagina pe internet cu secretul în ea.</p>
+<label for="cid">ID client</label><input id="cid" autocomplete="off">
+<label for="cs">Secret client</label><input id="cs" type="password" autocomplete="off">
+<label for="ru">Adresa de întoarcere (trebuie să fie identică cu cea din Developer Tools)</label><input id="ru">
+<label for="sc">Scopuri cerute (separate prin virgulă; gol = cele ale clientului)</label><input id="sc" placeholder="homey.device.readonly,homey.zone.readonly">
+<label for="app">Aplicația de probat (GET /)</label><input id="app" value="com.silvinnio.climate">
+<div><button id="go" type="button">1. Autentificare cu contul Homey</button><button id="run" type="button">2. Rulează probele</button><button id="out" type="button">Deconectare</button></div>
+<ol id="log"></ol>
+<script>
+{
+const $=id=>document.getElementById(id), log=$('log');
+const S=sessionStorage;
+for(const k of ['cid','cs','ru','sc','app']){if(S.getItem('p_'+k)!=null)$(k).value=S.getItem('p_'+k);$(k).addEventListener('input',()=>S.setItem('p_'+k,$(k).value))}
+if(!$('ru').value)$('ru').value=location.origin+location.pathname;
+const add=(t,c='wait')=>{const li=document.createElement('li');li.className=c;li.textContent=t;log.appendChild(li);return li};
+const set=(li,t,c)=>{li.textContent=t;li.className=c};
+const mk=()=>new AthomCloudAPI({clientId:$('cid').value.trim(),clientSecret:$('cs').value.trim(),redirectUrl:$('ru').value.trim()});
+async function step(name,fn){const li=add(name+' …');try{const r=await fn();set(li,'PASS · '+name+(r?' · '+r:''),'ok');return true}catch(e){set(li,'FAIL · '+name+' · '+(e&&e.message||e),'fail');return false}}
+$('go').onclick=()=>{try{const api=mk();const scopes=$('sc').value.split(',').map(s=>s.trim()).filter(Boolean);location.href=api.getLoginUrl(scopes.length?{scopes}:{})}catch(e){add('FAIL · '+e.message,'fail')}};
+$('out').onclick=async()=>{try{await mk().logout()}catch(e){}S.clear();location.href=location.pathname};
+$('run').onclick=async()=>{
+log.innerHTML='';
+if(typeof AthomCloudAPI==='undefined'){add('FAIL · biblioteca homey-api nu s-a încărcat (vezi consola, F12)','fail');return}
+const api=mk();let user,homey,hapi;
+if(!await step('Autentificat (cod de autorizare sau sesiune)',async()=>{if(!await api.isLoggedIn()){if(api.hasAuthorizationCode()){await api.authenticateWithAuthorizationCode();history.replaceState(null,'',location.pathname)}else throw new Error('Nu ești autentificat: apasă „1. Autentificare”')}}))return;
+if(!await step('Utilizator',async()=>{user=await api.getAuthenticatedUser();return user.fullname||user.email||'ok'}))return;
+if(!await step('Hub-uri asociate contului',async()=>{const h=await user.getHomeys();if(!h.length)throw new Error('Lista de hub-uri e goală (cazul raportat pe GitHub: clientul nu primește hub-ul)');homey=h[0];return h.map(x=>x.name).join(', ')}))return;
+if(!await step('Sesiune pe hub, prin cloud (strategia CLOUD)',async()=>{hapi=await homey.authenticate({strategy:[HomeyAPI.DISCOVERY_STRATEGIES.CLOUD]});return 'strategie: '+hapi.strategyId}))return;
+await step('Zone (citire)',async()=>{const z=await hapi.zones.getZones();return Object.keys(z).length+' zone'});
+await step('Dispozitive (citire)',async()=>{const d=await hapi.devices.getDevices();return Object.keys(d).length+' dispozitive'});
+await step('Variabile Logic (citire)',async()=>{const v=await hapi.logic.getVariables();return Object.keys(v).length+' variabile'});
+await step('API-ul aplicației '+$('app').value+' prin cloud (GET /)',async()=>{const app=await hapi.apps.getApp({id:$('app').value});const r=await app.get({path:'/'});return 'răspuns: '+JSON.stringify(r).slice(0,160)});
+await step('Strategie automată (poate alege direct rețeaua locală acasă)',async()=>{const h2=await homey.authenticate();return 'strategie: '+h2.strategyId});
+add('Gata. Copiază toate liniile de mai sus și trimite-le în fir.','ok');
+};
+}
+</script>
+</body>
+</html>
