@@ -1,0 +1,31 @@
+// Homey adapter. Login happens on Homey's own page; only the client id/secret and Homey's token stay in this browser.
+const LIB = 'https://cdn.athom.com/homey-api/3.21.3.js'; // Athom's licence: loaded from Athom, not copied here
+const lib = () => new Promise((ok, no) => { if (self.AthomCloudAPI) return ok(); const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => no(new Error('Nu s-a încărcat biblioteca Homey. Verifică internetul.')); document.head.append(s); });
+const plain = d => ({ id: d.id, name: d.name, class: d.virtualClass || d.class, realClass: d.class, zone: d.zone, available: d.available !== false, caps: Object.fromEntries(Object.entries(d.capabilitiesObj || {}).map(([k, c]) => [k, c?.value])), at: Object.fromEntries(Object.entries(d.capabilitiesObj || {}).map(([k, c]) => [k, c?.lastUpdated ? +new Date(c.lastUpdated) : 0])) });
+export const cred = { get: () => { try { return { id: localStorage.c3d_cid || localStorage.p_cid || '', secret: localStorage.c3d_cs || localStorage.p_cs || '' } } catch { return { id: '', secret: '' } } }, set: (id, s) => { localStorage.c3d_cid = id; localStorage.c3d_cs = s } };
+export const redirect = () => location.origin + location.pathname.replace(/index\.html$/, '');
+const withTimeout = (p, ms, m) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(m)), ms))]);
+
+export class Homey {
+  #api() { const c = cred.get(); return new AthomCloudAPI({ clientId: c.id, clientSecret: c.secret, redirectUrl: redirect() }) }
+  async login() { await lib(); location.href = this.#api().getLoginUrl({}) } // empty scopes = the client's own scopes
+  async logout() { try { await lib(); await this.#api().logout() } catch { } }
+  // returns null when a login is needed
+  async connect() {
+    if (!cred.get().id) return null;
+    await lib(); const api = this.#api();
+    if (api.hasAuthorizationCode()) { try { await api.authenticateWithAuthorizationCode() } finally { history.replaceState(null, '', location.pathname) } }
+    else if (!await api.isLoggedIn()) return null;
+    const user = await api.getAuthenticatedUser(), hubs = await user.getHomeys();
+    if (!hubs.length) throw new Error('Contul nu vede niciun Homey.');
+    this.h = await hubs[0].authenticate({ strategy: [HomeyAPI.DISCOVERY_STRATEGIES.CLOUD] });
+    const z = await this.h.zones.getZones();
+    this.zones = Object.fromEntries(Object.values(z).map(x => [x.id, { id: x.id, name: x.name, parent: x.parent }]));
+    return { zones: this.zones, devices: await this.refresh() };
+  }
+  async refresh() { this.d = await withTimeout(this.h.devices.getDevices({ $cache: false }), 20000, 'Homey nu a răspuns în 20 s.'); return Object.values(this.d).map(plain) }
+  // Subscribe before any command, otherwise the first event is missed.
+  async listen(ids, cb) { let bad = 0; const todo = [...ids]; const work = async () => { for (let id; id = todo.pop();) { const d = this.d[id]; if (!d) continue; try { d.on('capability', e => e && cb(id, e.capabilityId, e.value)); await withTimeout(d.connect(), 15000, 'abonare') } catch { bad++ } } }; await Promise.all(Array.from({ length: 8 }, work)); return bad }
+  async read(id) { return plain(await withTimeout(this.h.devices.getDevice({ id, $cache: false }), 8000, 'citire')).caps }
+  async set(id, capabilityId, value) { await withTimeout(this.h.devices.setCapabilityValue({ deviceId: id, capabilityId, value }), 10000, 'Homey nu a răspuns la comandă.') }
+}
