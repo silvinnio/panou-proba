@@ -4,6 +4,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#1b181d;--pan:#29252c;--ink:#f3eee8;--mut:#b5abb0;--ln:#453e48;--ac:#ff6a4d;--b:env(safe-area-inset-bottom,0px)}
+[data-tema=deschis]{color-scheme:light;--bg:#f6f2ed;--pan:#ffffff;--ink:#2a252c;--mut:#6b626a;--ln:#cfc6bf}[data-tema=deschis] .err{color:#b3341a}[data-tema=deschis] header{background:linear-gradient(#e9e4deee 55%,#e9e4de00)}
 *{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
 [hidden]{display:none!important}canvas{position:fixed;inset:0;display:block;touch-action:none}
 header{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0;display:flex;gap:8px;align-items:center;pointer-events:none;padding-bottom:18px;background:linear-gradient(#1b181dee 55%,#1b181d00)}header>div{flex:1}
@@ -12,16 +13,19 @@ button,input,select,textarea{font:inherit;color:var(--ink);background:var(--pan)
 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.5}:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 #et{position:fixed;left:12px;top:50%;transform:translateY(-50%);display:grid;gap:6px}#et button{font-size:14px;text-align:left}
 #st{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + var(--b));display:flex;gap:6px;overflow-x:auto}#st button,#et button{flex:none}
-.sheet{position:fixed;left:12px;right:12px;bottom:calc(70px + var(--b));max-width:480px;margin:auto;background:var(--pan);border:1px solid var(--ln);border-radius:18px;padding:14px 16px;max-height:46vh;overflow:auto;overscroll-behavior:contain}
+.sheet{z-index:2;position:fixed;left:12px;right:12px;bottom:calc(70px + var(--b));max-width:480px;margin:auto;background:var(--pan);border:1px solid var(--ln);border-radius:18px;padding:14px 16px;max-height:46vh;overflow:auto;overscroll-behavior:contain}
 .full{position:fixed;inset:0;background:var(--bg);padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(24px + var(--b));overflow:auto;z-index:5}.full>div{max-width:620px;margin:auto}
 .x{float:right;min-width:44px}.rd{padding:9px 0;border-top:1px solid var(--ln)}.rd>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px}.rd b{font-weight:500;overflow-wrap:anywhere}.rd input[type=range]{width:100%;accent-color:#ffe2b0;padding:0}
 .sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.sw button{width:44px;border-radius:50%;padding:0}.err{color:#ffb3a3}
-#al{position:fixed;left:12px;right:12px;top:calc(64px + env(safe-area-inset-top,0px));max-width:480px;margin:auto;background:var(--ac);color:#1b181d;border:0;text-align:left;font-weight:600;padding:10px 14px;z-index:3}
+#al{position:fixed;left:12px;right:12px;top:calc(136px + env(safe-area-inset-top,0px));max-width:480px;margin:auto;background:var(--ac);color:#1b181d;border:0;text-align:left;font-weight:600;padding:10px 14px;z-index:3}
 .ed{display:flex;flex-direction:column;gap:8px;height:100%}.full.edit{overflow:hidden;padding:calc(10px + env(safe-area-inset-top,0px)) 12px calc(10px + var(--b))}.full.edit>.ed{max-width:1100px}.eb{display:flex;gap:6px;overflow-x:auto;flex:none}.eb button{flex:none}#es{flex:1;min-height:180px;width:100%;background:#221e24;border-radius:14px;touch-action:none;user-select:none}#ep{flex:none;height:min(33vh,290px);overflow:auto}.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ez{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0}#ep label output{color:var(--mut)}#ep input[type=range]{width:100%;padding:0;accent-color:#ffb35c}.ed .eb button{min-height:42px;padding:0 12px}.pri{background:#ffe2b0!important;color:#1b181d!important;border-color:#ffe2b0!important}.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;align-items:end}.cul{display:flex;align-items:center;gap:10px;margin:10px 0}.cul label{margin:0}.cul input{width:60px;padding:3px}label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0}label.ck input{width:22px;height:22px;min-height:0;flex:none;accent-color:#ffb35c}label.ck .m{margin-left:auto}details{margin:14px 0}summary{min-height:44px;cursor:pointer;padding:10px 0}
+#ac{position:fixed;left:12px;top:calc(84px + env(safe-area-inset-top,0px));display:flex;gap:6px;z-index:1}#ac button{font-size:14px}#to{position:fixed;left:12px;right:12px;bottom:calc(126px + var(--b));margin:auto;width:fit-content;max-width:min(92vw,460px);background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;z-index:6;font-weight:500;pointer-events:none}#to.bad{background:#ff6a4d;color:#1b181d}
+@media(min-width:900px){.full.edit>.ed{max-width:none}.ez{flex-direction:row}.ez #es{height:100%;order:0}.ez #ep{width:340px;height:100%!important}}
 label{display:block;margin:12px 0 4px}p{margin:8px 0}p button{margin:0 4px 8px 0}input[type=file]{padding-top:9px}
 @media(max-width:600px){#et{left:0;right:0;top:auto;bottom:calc(66px + var(--b));transform:none;display:flex;overflow-x:auto;padding:0 12px}.sheet{bottom:calc(122px + var(--b));max-height:40vh}}
 </style><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script></head><body>
 <header><div><h1>Casa 3D</h1><small id="info" aria-live="polite">Pornesc…</small></div><button id="bl">Listă</button><button id="bs">Setări</button></header>
-<button id="al" role="alert" hidden></button><nav id="et" aria-label="Etaje"></nav><section id="fo" class="sheet" hidden></section><nav id="st" aria-label="Straturi"></nav>
+<button id="al" role="alert" hidden></button><div id="ac" hidden></div><div id="to" role="status" aria-live="polite" hidden></div><nav id="et" aria-label="Etaje"></nav><section id="fo" class="sheet" hidden></section><nav id="st" aria-label="Straturi"></nav>
 <section id="ls" class="full" hidden></section><section id="se" class="full" hidden></section><section id="edt" class="full" hidden></section>
 <script type="module" src="app.js"></script></body></html>

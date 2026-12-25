@@ -2,23 +2,31 @@
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 export const cleanZone = s => String(s ?? '').replace(/[^\p{L}\p{N}\s.\-]/gu, '').replace(/^\s*\d+\s*\.\s*/, '').trim();
 
-const LIGHT_CAPS = ['onoff', 'dim', 'light_hue', 'light_saturation', 'light_temperature', 'light_mode'];
-// Never commanded, whatever class someone gives them in Homey.
-const DENY = /ariston|centrala|siren|pompa|robinet|releu usa|usa garaj|frigider|dedurizator|dezumidificator|\bups\b/;
-
-// Stage 1: only lights. Everything else is read only.
+const num01 = v => typeof v === 'number' && v >= 0 && v <= 1, bool = v => typeof v === 'boolean';
+const CAPS = {
+  lumina: { onoff: bool, dim: num01, light_hue: num01, light_saturation: num01, light_temperature: num01, light_mode: v => v === 'color' || v === 'temperature' },
+  rulou: { windowcoverings_set: num01, windowcoverings_state: v => ['up', 'idle', 'down'].includes(v) },
+  priza: { onoff: bool }, tv: { onoff: bool }, boxa: { speaker_playing: bool, volume_set: num01, volume_mute: bool },
+};
+// Never commanded from here, whatever class or policy someone gives them.
+const DENY = /ariston|centrala|siren|pompa|robinet|vana|sprinkler|releu usa|usa garaj|frigider|dedurizator|dezumidificator|watchdog|termostat|inundatie|\bups\b/;
+const BLOCK = ['lock', 'garagedoor', 'heatpump', 'siren', 'homealarm', 'valve', 'waterheater', 'boiler', 'thermostat', 'heater', 'evcharger', 'car'];
+const ASK = /raspberry|synology|\bnas\b|router|server|spalat|xbox/; // switching these off can lose data or a running job
+// 'interzis' (fixed) | 'citire' | 'confirmare' | 'direct'
+export function politica(dev) {
+  const k = dev.kind || kindOf(dev); if (!CAPS[k] || BLOCK.includes(dev.class) || BLOCK.includes(dev.realClass) || DENY.test(norm(dev.name))) return CAPS[k] || BLOCK.includes(dev.class) ? 'interzis' : 'citire';
+  const p = ['citire', 'confirmare', 'direct'].includes(dev.pol) ? dev.pol : ['lumina', 'rulou', 'boxa'].includes(k) ? 'direct' : k === 'tv' ? 'confirmare' : 'citire'; return p === 'direct' && ASK.test(norm(dev.name)) ? 'confirmare' : p
+}
 export function mayCommand(dev, cap, val) {
-  if (dev.class !== 'light' || dev.available === false) return false;
-  if (DENY.test(norm(dev.name))) return false;
-  if (!LIGHT_CAPS.includes(cap) || !(cap in dev.caps)) return false;
-  if (cap === 'onoff') return typeof val === 'boolean';
-  if (cap === 'light_mode') return val === 'color' || val === 'temperature';
-  return typeof val === 'number' && val >= 0 && val <= 1;
+  if (dev.available === false || !(cap in dev.caps)) return false;
+  const p = politica(dev), f = CAPS[dev.kind || kindOf(dev)]?.[cap]; return (p === 'direct' || p === 'confirmare') && !!f && f(val)
 }
 
 export function kindOf(d) {
   const c = d.caps, has = k => k in c, n = norm(d.name);
   if (d.class === 'light' && has('onoff')) return 'lumina';
+  if (d.class === 'speaker' && (has('speaker_playing') || has('volume_set'))) return 'boxa';
+  if (d.class === 'tv' && has('onoff')) return 'tv';
   if (d.class === 'camera' || d.class === 'doorbell') return 'camera';
   if (has('alarm_smoke')) return 'fum';
   if (has('alarm_water')) return 'apa';
@@ -97,6 +105,11 @@ export function checkPlan(p) {
   for (const c of [...p.etaje.flatMap(e => e.camere), ...(p.exterior || [])]) {
     if (!c.id || !c.nume || !Array.isArray(c.r) || c.r.length !== 4 || !c.r.every(Number.isFinite) || c.r[2] <= 0 || c.r[3] <= 0) throw new Error('Cameră greșită în plan: ' + (c.nume || c.id || '?'));
     if (ids.has(c.id)) throw new Error('Cameră dublată în plan: ' + c.nume); ids.add(c.id);
+    if (c.poly && (!Array.isArray(c.poly) || c.poly.length < 3 || !c.poly.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw new Error('Contur greșit la camera ' + c.nume);
+  }
+  for (const e of p.etaje) {
+    for (const o of e.usi || []) if (![o.x, o.z, o.w].every(Number.isFinite) || o.w <= 0) throw new Error('Ușă sau fereastră greșită pe ' + e.nume);
+    for (const m of e.mobila || []) if (![m.x, m.z].every(Number.isFinite) || !Array.isArray(m.s) || !m.s.every(v => Number.isFinite(v) && v > 0)) throw new Error('Mobilă greșită pe ' + e.nume);
   }
   return p;
 }
@@ -108,15 +121,15 @@ export class Comenzi {
   state(id) { return this.p.get(id)?.st ?? ''; }
   busy(id) { return this.p.get(id)?.st === 'trimis'; }
   #end(id, c, st, keep = 4000) { c.st = st; c.at = this.now(); this.onChange(id, st); this.timer(() => { if (this.p.get(id) === c && c.st === st) { this.p.delete(id); this.onChange(id, ''); } }, keep); }
-  async run(dev, want) {
-    if (this.busy(dev.id)) return 'ocupat';
+  async run(dev, want, wait = this.wait) {
+    if (this.busy(dev.id) && want.windowcoverings_state !== 'idle') return 'ocupat'; // Stop always goes through
     for (const [k, v] of Object.entries(want)) if (!mayCommand(dev, k, v)) return 'interzis';
-    const c = { want, st: 'trimis' }; this.p.set(dev.id, c); this.onChange(dev.id, 'trimis');
+    const old = this.p.get(dev.id); if (old?.st === 'trimis') old.st = 'inlocuit'; const c = { want, st: 'trimis' }; this.p.set(dev.id, c); this.onChange(dev.id, 'trimis');
     this.timer(async () => { // timeout: read again before saying anything
       if (c.st !== 'trimis') return;
       try { const caps = await this.read(dev.id); if (c.st !== 'trimis') return; Object.entries(want).every(([k, v]) => near(caps[k], v)) ? this.#end(dev.id, c, 'confirmat', this.watch) : this.#end(dev.id, c, 'neconfirmat', 8000); }
       catch { if (c.st === 'trimis') this.#end(dev.id, c, 'neconfirmat', 8000); }
-    }, this.wait);
+    }, wait);
     try { for (const [k, v] of Object.entries(want)) await this.send(dev.id, k, v); }
     catch (e) { c.err = e?.message || String(e); if (c.st === 'trimis') this.#end(dev.id, c, 'eroare', 8000); return 'eroare'; }
     this.seen(dev.id, dev.caps); return 'ok';
@@ -129,21 +142,3 @@ export class Comenzi {
     else if (c.st === 'confirmat' && !ok) this.#end(id, c, 'anulat', 8000);
   }
 }
-
-// Split room edges into walls: shared parts become one inner wall, the rest are outer walls with an outward normal.
-export function walls(rooms) {
-  const lines = new Map(), k = v => Math.round(v * 100) / 100, add = (ax, at, a, b, side) => { const key = ax + k(at); if (!lines.has(key)) lines.set(key, { ax, at: k(at), e: [] }); lines.get(key).e.push([k(a), k(b), side]) };
-  for (const { r: [x, z, w, d] } of rooms) { add('x', z, x, x + w, 1); add('x', z + d, x, x + w, -1); add('z', x, z, z + d, 1); add('z', x + w, z, z + d, -1) }
-  const out = [];
-  for (const { ax, at, e } of lines.values()) {
-    const cut = [...new Set(e.flatMap(i => [i[0], i[1]]))].sort((a, b) => a - b); let cur = null;
-    for (let i = 0; i < cut.length - 1; i++) {
-      const [a, b] = [cut[i], cut[i + 1]], on = e.filter(s => s[0] <= a && s[1] >= b), pos = on.some(s => s[2] === 1), neg = on.some(s => s[2] === -1), t = pos && neg ? 0 : pos ? -1 : neg ? 1 : null;
-      if (cur && cur.t === t && cur.b === a) cur.b = b; else { cur = { ax, at, a, b, t }; if (t !== null) out.push(cur) }
-    }
-  }
-  return out; // t: 0 inner, -1/+1 outward direction on the other axis
-}
-// 1 = solid, ~0.07 = see through. dx,dz: horizontal direction to the camera; up: 0 level, 1 straight above.
-export function wallOpacity(w, dx, dz, up) { const n = w.ax === 'x' ? dz : dx, f = (w.t === 0 ? Math.abs(n) * .9 : n * w.t) * (1 - up ** 4), s = Math.max(0, Math.min(1, (f - .08) / .32)); return 1 - .93 * s * s * (3 - 2 * s) }
-export const snap = (v, s = .25) => Math.round(v / s) * s;
