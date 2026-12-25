@@ -31,6 +31,7 @@ const DRAW = {
   robinet(g, w, h) { const b = M('#b98a4a'); add(g, cyl, b, [h * .32, w, h * .32], [0, h * .4, 0], [0, 0, Math.PI / 2]); add(g, ball, b, [h * .55, h * .5, h * .5], [0, h * .4, 0]); const a = new T.Group(); a.position.y = h * .86; add(a, box, M('#c33322'), [w * .85, .03, .04], [w * .28, 0, 0]); g.add(a); g.userData.mn = a },
   dedurizator(g, w, h, d, c) { add(g, box, M(c || '#eceae5'), [w, h * .75, d], [0, h * .375, 0]); add(g, box, M('#2f4458'), [w * .9, h * .25, d * .9], [0, h * .87, 0]) },
   covor(g, w, h, d, c) { add(g, box, M(c || '#8a5a52'), [w, h, d], [0, h / 2, 0]) }, cutie(g, w, h, d, c) { add(g, box, M(c || '#b79f88'), [w, h, d], [0, h / 2, 0]) },
+  scara_jos(g, w, h, d, c) { const m = M(c || '#a98767'), n = 14; for (let i = 0; i < n; i++) add(g, box, m, [w, .06, d / n + .02], [0, -h * (i + 1) / n + h / n - .03, -d / 2 + (i + .5) * d / n]) }, // seen through the hole in the floor
   scara(g, w, h, d, c) { const m = M(c || '#a98767'), n = 14; for (let i = 0; i < n; i++) add(g, box, m, [w, h * (i + 1) / n, d / n], [0, h * (i + 1) / n / 2, d / 2 - (i + .5) * d / n]) },
 };
 // Returns a group at once; file models fill it when loaded. ready() is called after that. g.userData.lum = glowing material

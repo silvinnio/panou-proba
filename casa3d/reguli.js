@@ -31,10 +31,41 @@ export function tehnic(d) { // -> { on, merge, text }
   const merge = w > PRAG, W = `${Math.round(w)} W`; if (/^dedurizator/.test(n)) return { on: on !== false, merge: false, text: on === false ? 'Fără alimentare' : `Alimentat, ${W}` }; return { on: merge, merge, text: on === false ? 'Fără alimentare' : merge ? `Funcționează, ${W}` : `În așteptare, ${W}` }
 }
 
+// ---- electricity. The house meter: marked as cumulative in Homey, has clamps (measure_power.1, .2…) or says so in its name.
+const CL = /^measure_power\.\d+$/, CK = /^meter_power\.\d+$/, numar = v => typeof v === 'number' && Number.isFinite(v);
+export const esteContor = d => 'measure_power' in d.caps && (d.cumulat === true || Object.keys(d.caps).some(k => CL.test(k)) || /\b(energy meter|contor)\b/.test(norm(d.name)));
+// The clamps are the truth when they exist: on the real meter the "whole" value was seen standing still for hours (2026-12-25) while the clamps moved.
+export function contor(d) {
+  const c = d.caps, F = Object.keys(c).filter(k => CL.test(k) && numar(c[k])).sort().map(k => ({ cap: k, n: +k.split('.')[1], w: c[k], at: d.at?.[k] || 0 })), E = Object.keys(c).filter(k => CK.test(k) && numar(c[k])).sort();
+  if (!F.length) return { w: numar(c.measure_power) ? c.measure_power : null, faze: [], at: d.at?.measure_power || 0, kwh: numar(c.meter_power) ? c.meter_power : null, capK: numar(c.meter_power) ? ['meter_power'] : [], capW: ['measure_power'] };
+  return { w: F.reduce((s, f) => s + f.w, 0), faze: F, at: Math.max(...F.map(f => f.at)), kwh: E.length ? E.reduce((s, k) => s + c[k], 0) : numar(c.meter_power) ? c.meter_power : null, capK: E.length ? E : numar(c.meter_power) ? ['meter_power'] : [], capW: F.map(f => f.cap) }
+}
+// Who draws it: every device that measures itself. `rest` = what no device reports.
+export function energie(devs) {
+  const D = [...devs], M = D.filter(d => d.available !== false && esteContor(d)).map(d => ({ d, ...contor(d) })).sort((a, b) => (b.w ?? -1) - (a.w ?? -1))[0] || null, C = D.filter(d => d.available !== false && !esteContor(d) && numar(d.caps.measure_power) && d.caps.measure_power >= .5).map(d => ({ d, w: d.caps.measure_power })).sort((a, b) => b.w - a.w), suma = C.reduce((s, x) => s + x.w, 0);
+  return { contor: M, w: M?.w ?? null, consum: C, suma, rest: M?.w != null ? Math.max(0, M.w - suma) : null }
+}
+// kWh since `de` (ms) from log entries [{t, v}] of a growing counter, up to the value of now.
+export function deLa(L, de, acum) { const P = L.map(e => [+new Date(e.t), e.v]).filter(e => numar(e[1])).sort((a, b) => a[0] - b[0]); if (!P.length) return null; const i = P.filter(e => e[0] <= de).at(-1) || P[0], v = (numar(acum) ? acum : P.at(-1)[1]) - i[1]; return v >= 0 ? { v, t: Math.max(de, i[0]) } : null }
+
+// ---- temperature of a room: its own sensor, else the room its floor is heated from. c.clima: '' | room id | 'fara'; e.clima: room id
+export function sursaClima(plan, id, are) { for (const e of plan.etaje) { const c = e.camere.find(c => c.id === id); if (!c) continue; if (c.clima === 'fara') return null; if (c.clima && are(c.clima)) return c.clima; if (are(id)) return id; return e.clima && are(e.clima) ? e.clima : null } return are(id) ? id : null }
+
+// ---- a plan file that only adds to the user's own plan: j.adauga = { etaje: [id], camere: [{ id, veche, ...changes }], clima: { floor: room } }
+export function imbina(plan, loc, cfg, j) {
+  const P = structuredClone(plan), L = { ...loc }, A = j.adauga, ids = new Set();
+  for (const id of A.etaje || []) { const n = structuredClone(j.plan.etaje.find(e => e.id === id)); if (!n) continue; const i = P.etaje.findIndex(e => e.id === id), old = P.etaje[i]; if (old) { n.nume = old.nume; for (const c of old.camere) { const k = n.camere.find(x => x.id === c.id); if (k && c.numeFix) { k.nume = c.nume; k.numeFix = true } } P.etaje[i] = n } else { const at = P.etaje.findIndex(e => e.y > n.y); P.etaje.splice(at < 0 ? P.etaje.length : at, 0, n) } const has = new Set(n.camere.map(c => c.id)); if (old) for (const c of old.camere) if (!has.has(c.id)) for (const k in L) if (L[k]?.[0] === c.id) delete L[k]; n.camere.forEach(c => ids.add(c.id)) }
+  const R = [...P.etaje.flatMap(e => e.camere), ...(P.exterior || [])]; for (const { id, veche, ...o } of A.camere || []) { const c = R.find(c => c.id === id); if (c && (!veche || c.nume === veche)) Object.assign(c, o) }
+  for (const [e, c] of Object.entries(A.clima || {})) { const f = P.etaje.find(x => x.id === e); if (f && !f.clima && R.some(x => x.id === c)) f.clima = c }
+  for (const [k, l] of Object.entries(j.loc || {})) if (l && ids.has(l[0])) { if (!(k in L) || L[k] && ids.has(L[k][0])) L[k] = l } /* what the user moved elsewhere or took off the map stays so */ else if (l === 0 && !(k in L)) L[k] = 0;
+  return { plan: checkPlan(P), loc: L, cfg: { ...(j.cfg || {}), ...cfg } }
+}
+
 export function kindOf(d) {
   const c = d.caps, has = k => k in c, n = norm(d.name);
   if (AVARIE.test(n) && has('onoff')) return 'avarie';
   if (TEHNIC.test(n) && has('onoff')) return 'tehnic';
+  if (esteContor(d)) return 'contor';
   if (d.presiune) return 'presiune';
   if (d.class === 'light' && has('onoff')) return 'lumina';
   if (d.class === 'speaker' && (has('speaker_playing') || has('volume_set'))) return 'boxa';
@@ -130,6 +161,7 @@ export function checkPlan(p) {
     if (c.poly && (!Array.isArray(c.poly) || c.poly.length < 3 || !c.poly.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw new Error('Contur greșit la camera ' + c.nume);
   }
   for (const e of p.etaje) {
+    for (const c of e.camere) if (c.goluri && !(Array.isArray(c.goluri) && c.goluri.every(g => Array.isArray(g) && g.length === 4 && g.every(Number.isFinite)))) throw new Error('Gol de scară greșit la ' + c.nume);
     for (const o of e.usi || []) if (![o.x, o.z, o.w].every(Number.isFinite) || o.w <= 0) throw new Error('Ușă sau fereastră greșită pe ' + e.nume);
     for (const m of e.mobila || []) if (![m.x, m.z].every(Number.isFinite) || !Array.isArray(m.s) || !m.s.every(v => Number.isFinite(v) && v > 0)) throw new Error('Mobilă greșită pe ' + e.nume);
   }

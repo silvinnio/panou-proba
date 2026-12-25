@@ -50,7 +50,18 @@ export function toWall(c, x, z, depth, max = .5) {
   return r
 }
 // 1 = solid, about 0.07 = see through. dx,dz: horizontal direction to the camera; up: 0 level, 1 straight above.
-export function wallOpacity(w, dx, dz, up) { const n = w.nx * dx + w.nz * dz, f = (w.t === 0 ? Math.abs(n) * .9 : n * w.t) * (1 - up ** 4), s = cl((f - .08) / .32, 0, 1); return 1 - .93 * s * s * (3 - 2 * s) }
+// A wall fades only as far as its slider allows (int = inner, ext = outer) and only while it stands in the way: it faces the camera, the
+// camera is not straight above, and for an inner wall also only on the near side of the point looked at (fata, metres towards the camera).
+export function wallOpacity(w, dx, dz, up, { int = .6, ext = .15, fata = 9 } = {}) { const n = w.nx * dx + w.nz * dz, z = v => { v = cl(v, 0, 1); return v * v * (3 - 2 * v) }, f = (w.t === 0 ? Math.abs(n) * .9 : n * w.t) * (1 - up ** 4), s = z((f - .08) / .32) * (w.t === 0 ? z((fata + 1) / 2.5) : 1); return 1 - (1 - (w.t === 0 ? int : ext)) * s }
+
+// Moving one side of a room moves the whole wall: every room edge on the same line that overlaps it, and the openings in it.
+// -> null for a slanted side | { k: 0 = moves along x, 1 = along z, muta: [{ c, q, i: [vertices] }], usi }
+export function latura(rooms, usi, c, i, comun = true) {
+  const p = poly(c), A = p[i], B = p[(i + 1) % p.length], k = Math.abs(A[0] - B[0]) < .02 ? 0 : Math.abs(A[1] - B[1]) < .02 ? 1 : -1; if (k < 0) return null;
+  const at = A[k], iv = [[Math.min(A[1 - k], B[1 - k]), Math.max(A[1 - k], B[1 - k])]], M = new Map([[c, new Set([i, (i + 1) % p.length])]]), seen = new Set([c.id + i]), hit = (a, b) => iv.some(v => Math.min(v[1], b) - Math.max(v[0], a) > .05);
+  for (let more = comun; more;) { more = false; for (const o of rooms) poly(o).forEach((a, j, q) => { const b = q[(j + 1) % q.length], id = o.id + j; if (o === c || o.faraPereti !== c.faraPereti && (o.faraPereti || c.faraPereti) || seen.has(id) || Math.abs(a[k] - at) > .06 || Math.abs(b[k] - at) > .06) return; const lo = Math.min(a[1 - k], b[1 - k]), hi = Math.max(a[1 - k], b[1 - k]); if (hi - lo < .02 || !hit(lo, hi)) return; seen.add(id); iv.push([lo, hi]); const s = M.get(o) || M.set(o, new Set).get(o); s.add(j); s.add((j + 1) % q.length); more = true }) }
+  return { k, at, muta: [...M].map(([c, s]) => ({ c, q: poly(c).map(v => [...v]), i: [...s] })), usi: (usi || []).filter(u => Math.abs([u.x, u.z][k] - at) < .1 && iv.some(v => [u.x, u.z][1 - k] > v[0] - .05 && [u.x, u.z][1 - k] < v[1] + .05)) }
+}
 
 // The straight cut through a room at a point: dir 'v' = up-down line at x, 'o' = left-right line at z. Ends on the two nearest walls.
 export function coarda(p, x, z, dir) {

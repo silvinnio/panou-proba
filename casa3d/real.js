@@ -22,7 +22,7 @@ const n0 = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLow
 export const podeaDe = c => PODELE[c.pard] ? c.pard : c.lawn ? 'iarba' : c.out ? 'lemn' : /garaj|garage|beci|subsol/.test(n0(c.nume)) ? 'beton' : /baie|toalet|bucat|tehnic|intrare|wc|dus/.test(n0(c.nume)) ? 'gresie' : 'parchet';
 // the lawn melts into the background instead of ending in a cut edge
 const topire = (m, [x, z, w, d]) => { const a = m.onBeforeCompile, u = { value: new T.Vector4(x + w / 2, z + d / 2, w / 2, d / 2) }; m.transparent = true; m.onBeforeCompile = s => { a(s); s.uniforms.uT = u; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uT;').replace('#include <opaque_fragment>', '{ vec2 e = ((uInv * vec4(-vViewPosition, 1.)).xz - uT.xy) / uT.zw; diffuseColor.a *= 1. - smoothstep(.62, .98, length(e)); }\n#include <opaque_fragment>') }; m.customProgramCacheKey = () => 'iarba'; return m };
-export function matPodea(c) { const k = podeaDe(c), [, col, q] = PODELE[k], t = { mocheta: 'panza', lemn: 'stejar' }[k] || k; const m = mat(c.podea || col, { t, q, n: k === 'iarba' ? 1.6 : .8 }); return c.lawn ? topire(m, c.r) : m }
+export function matPodea(c) { const k = podeaDe(c), [, col, q] = PODELE[k], t = { mocheta: 'panza', lemn: 'stejar' }[k] || k; const m = mat(c.podea || col, k === 'iarba' ? { t, q, n: .5, r: .97 } : { t, q, n: .8 }); /* grass without shine: tiny highlights were flickering */ return c.lawn ? topire(m, c.r) : m }
 
 // ---- daylight. Position for the middle of Romania; good enough for light and shadow, and tells nothing about the house.
 export function soare(date, mod) {
@@ -36,17 +36,21 @@ export class Cadru {
     this.R = R; this.S = S; this.n = 0; this.N = 48; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1; R.autoClear = false;
     const pm = new T.PMREMGenerator(R); this.env = pm.fromScene(new RoomEnvironment(), .03); S.environment = this.env.texture; pm.dispose();
     const L = (s, i) => { const l = new T.DirectionalLight('#fff', i); l.castShadow = true; l.shadow.mapSize.set(s, s); l.shadow.bias = -.0006; l.shadow.normalBias = .03; S.add(l, l.target); return l }; this.sun = L(2048, 3); this.sky = L(1024, 1.5);
-    const o = { type: T.HalfFloatType, depthBuffer: true, samples: 4 }; this.a = new T.WebGLRenderTarget(4, 4, o); this.b = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false });
+    const o = { type: T.HalfFloatType, depthBuffer: true, samples: 4 }; this.a = new T.WebGLRenderTarget(4, 4, o); this.b = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false }); this.d = this.b.clone(); this.moale = false; // b: image being refined, d: last finished one
     this.q = new T.Mesh(new T.PlaneGeometry(2, 2)); this.q.frustumCulled = false; this.qs = new T.Scene(); this.qs.add(this.q); this.qc = new T.Camera(); const vs = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
     this.mix = new T.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t; uniform float k; varying vec2 v; void main(){ gl_FragColor = vec4(min(texture2D(t, v).rgb, vec3(24.)), k); }', transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
-    this.out = new T.ShaderMaterial({ uniforms: { t: { value: null } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t; varying vec2 v; void main(){ vec2 c = v - .5; gl_FragColor = vec4(texture2D(t, v).rgb * (1. - .35 * dot(c, c)), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', depthTest: false, depthWrite: false });
+    this.out = new T.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: null }, k: { value: 1 } }, vertexShader: vs, fragmentShader: 'uniform sampler2D t; uniform sampler2D d; uniform float k; varying vec2 v; void main(){ vec2 c = v - .5; gl_FragColor = vec4(mix(texture2D(d, v).rgb, texture2D(t, v).rgb, k) * (1. - .35 * dot(c, c)), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}', depthTest: false, depthWrite: false });
     this.zi({ az: 2.5, el: .8 })
   }
-  size(w, h, pr) { this.a.setSize(w * pr | 0, h * pr | 0); this.b.setSize(w * pr | 0, h * pr | 0); this.w = w; this.h = h; this.n = 0 }
+  size(w, h, pr) { this.a.setSize(w * pr | 0, h * pr | 0); this.b.setSize(w * pr | 0, h * pr | 0); this.d.setSize(w * pr | 0, h * pr | 0); this.w = w; this.h = h; this.n = 0; this.moale = false }
+  // Start the picture again. Camera moving (tare): show every sample at once. Camera still: the finished picture stays on screen until the
+  // new one is clean enough, then they cross-fade, so a changed value never shows one raw sample with a hard shadow.
+  #k() { return this.moale ? Math.min(1, Math.max(0, (this.n - 10) / 14)) : 1 }
+  reia(tare) { if (tare) this.moale = false; else { const k = this.#k(); if (this.n && k > 0) { const R = this.R; this.q.material = this.mix; this.mix.uniforms.t.value = this.b.texture; this.mix.uniforms.k.value = k; R.setRenderTarget(this.d); R.render(this.qs, this.qc); R.setRenderTarget(null); this.moale = true } } this.n = 0 }
   // centre and radius of what the light must cover
   incadrare(c, r) { this.c = c; this.r = r; for (const l of [this.sun, this.sky]) { const k = l.shadow.camera; k.left = k.bottom = -r; k.right = k.top = r; k.near = .1; k.far = r * 4; k.updateProjectionMatrix() } }
   zi({ az, el }) { // night keeps a little cool light, so the plan stays readable
-    const d = T.MathUtils.smoothstep(el, -.12, .35), a = T.MathUtils.smoothstep(el, -.02, .3); this.az = az; this.el = Math.max(el, .16); this.z = d; this.sun.intensity = 3.4 * a; this.sun.color.setRGB(1, .72 + .23 * a, .42 + .42 * a); this.sky.intensity = .42 + 1.5 * d; this.sky.color.setRGB(.55 + .4 * d, .68 + .29 * d, 1); this.S.environmentIntensity = .13 + .27 * d; this.n = 0 }
+    const d = T.MathUtils.smoothstep(el, -.12, .35), a = T.MathUtils.smoothstep(el, -.02, .3); this.az = az; this.el = Math.max(el, .16); this.z = d; this.sun.intensity = 3.4 * a; this.sun.color.setRGB(1, .72 + .23 * a, .42 + .42 * a); this.sky.intensity = .42 + 1.5 * d; this.sky.color.setRGB(.55 + .4 * d, .68 + .29 * d, 1); this.S.environmentIntensity = .13 + .27 * d }
   // one more sample of the still image; false = finished. sharp = icons and names, drawn on top and never averaged
   pas(C, view, sus) {
     const R = this.R, i = this.n; if (i < this.N) {
@@ -56,7 +60,7 @@ export class Cadru {
       C.layers.set(0); R.setRenderTarget(this.a); R.clear(); R.render(this.S, C);
       this.q.material = this.mix; this.mix.uniforms.t.value = this.a.texture; this.mix.uniforms.k.value = 1 / (i + 1); R.setRenderTarget(this.b); if (!i) R.clear(); R.render(this.qs, this.qc); R.setRenderTarget(null); this.n++; C.setViewOffset(view.w, view.h, view.x, view.y, view.w, view.h)
     } else if (!sus) return false;
-    this.q.material = this.out; this.out.uniforms.t.value = this.b.texture; R.setRenderTarget(null); R.clear(); R.render(this.qs, this.qc); const bg = this.S.background, sh = R.shadowMap.enabled; this.S.background = null; C.layers.set(1); R.shadowMap.autoUpdate = false; R.render(this.S, C); R.shadowMap.autoUpdate = true; this.S.background = bg; C.layers.set(0); return true
+    this.q.material = this.out; this.out.uniforms.t.value = this.b.texture; this.out.uniforms.d.value = this.d.texture; this.out.uniforms.k.value = this.#k(); R.setRenderTarget(null); R.clear(); R.render(this.qs, this.qc); const bg = this.S.background, sh = R.shadowMap.enabled; this.S.background = null; C.layers.set(1); R.shadowMap.autoUpdate = false; R.render(this.S, C); R.shadowMap.autoUpdate = true; this.S.background = bg; C.layers.set(0); return true
   }
-  free() { this.a.dispose(); this.b.dispose(); this.env.dispose(); this.out.dispose(); this.mix.dispose() }
+  free() { this.a.dispose(); this.b.dispose(); this.d.dispose(); this.env.dispose(); this.out.dispose(); this.mix.dispose() }
 }
