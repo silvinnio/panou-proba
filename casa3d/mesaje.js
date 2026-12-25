@@ -1,0 +1,30 @@
+// Messages page: what the house sent, by day and by person. Two sources: the history kept by the app "Notificări Casă" (who received it and
+// how), asked through its mailbox device, and Homey's own timeline (without a recipient). Read only.
+export const CERERE = 'mesaje_cerere', RASPUNS = 'mesaje_raspuns';
+const CANAL = { telegram: 'Telegram', push: 'Telefon', timeline: 'Cronologie', tv: 'Televizor' };
+// One page of history: write a request with an id, wait for the answer that carries the same id.
+export function cere(m, d, q, ms = 12000) {
+  const id = Math.random().toString(36).slice(2, 9); return new Promise((ok, no) => { const f = (i, k, v) => { if (i !== d.id || k !== RASPUNS) return; let r; try { r = JSON.parse(v) } catch { return } if (r.id !== id) return; gata(); r.eroare ? no(new Error(r.eroare)) : ok(r) }, t = setTimeout(() => { gata(); no(new Error('„Notificări Casă” nu a răspuns în 12 s.')) }, ms), gata = () => { clearTimeout(t); m.ascultatori.delete(f) }; m.ascultatori.add(f); m.hub.set(d.id, CERERE, JSON.stringify({ id, ...q })).catch(e => { gata(); no(e) }) })
+}
+export async function mesaje(m) {
+  const { esc } = m, h = m.$('msg'), cutie = [...m.tot.values()].find(d => CERERE in d.caps && RASPUNS in d.caps && d.available); let L = [], pers = [], pana = null, gata = false, cr = null, busy = false, er = '', q = '', p = '', can = ''; h.hidden = false;
+  h.innerHTML = `<div><button class="x" data-mx aria-label="Închide">✕</button><h2>Mesaje</h2><div id="mf"></div><div id="ml"></div></div>`; const F = m.$('mf'), Z = m.$('ml');
+  const n = m.norm, zi = t => new Date(t).toLocaleDateString('ro', { weekday: 'long', day: 'numeric', month: 'long' }), ora = t => new Date(t).toLocaleTimeString('ro', { hour: '2-digit', minute: '2-digit' }), nume = i => pers.find(x => x.id === i)?.nume || i;
+  const filtre = () => { F.innerHTML = `${cutie ? `<div class="ch" role="group" aria-label="Persoana">${[['', 'Toți'], ...pers.map(x => [x.id, x.nume])].map(([k, t]) => `<button data-mp="${esc(k)}" aria-pressed="${p === k}">${esc(t)}</button>`).join('')}</div>` : ''}<div class="g2"><div><label for="mq">Caută în mesaje</label><input id="mq" type="search" autocomplete="off" value="${esc(q)}"></div>${cutie ? `<div><label for="mc">Pe unde a ajuns</label><select id="mc"><option value="">Oriunde</option>${Object.entries(CANAL).map(([k, t]) => `<option value="${k}"${can === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}</div>` };
+  const lista = () => {
+    const s = n(q), A = L.filter(x => (!s || n(x.text).includes(s)) && (!p || x.la.some(l => l.p === p)) && (!can || x.la.some(l => l.c === can && (!p || !l.p || l.p === p)))); let z = '', o = '';
+    for (const x of A) { const d = zi(x.ts); if (d !== z) { z = d; o += `<h3>${esc(d)}</h3>` } const la = x.la.length ? x.la.map(l => `${CANAL[l.c] || l.c}${l.p ? ` ${nume(l.p)}` : ''}`).join(', ') : ''; o += `<article class="mj ${x.prio === 'P1' || x.prio === 1 ? 'rau' : ''}"><small>${ora(x.ts)}${x.sursa ? ` · ${esc(x.sursa)}` : ''}</small><p>${esc(x.text)}</p>${la ? `<small>Trimis: ${esc(la)}</small>` : ''}${x.er ? `<small class="err">Nelivrat: ${esc(x.er)}</small>` : ''}</article>` }
+    const fd = p ? L.filter(x => x.crud && /^P[01]$/.test(x.prio || '')).length : 0;
+    Z.innerHTML = `${fd ? `<p class="m">${fd === 1 ? 'Un mesaj important nu are' : `${fd} mesaje importante nu au`} destinatar notat (au plecat direct din flow-uri, de exemplu alarmele critice). Le vezi la „Toți”.</p>` : ''}${er ? `<p class="err" role="alert">${esc(er)}</p>` : ''}${o || (busy ? '' : '<p class="m">Niciun mesaj pentru filtrul ales.</p>')}${busy ? '<p class="m" role="status">Citesc…</p>' : gata ? `<p class="m">Aici începe istoricul păstrat.</p>` : cutie ? '<p><button data-mm>Arată mai vechi</button></p>' : ''}${cutie ? '' : '<p class="m">Acestea sunt mesajele din cronologia Homey, fără destinatar. Cui și pe unde a ajuns fiecare se vede după ce instalezi „Notificări Casă” 0.3.0; istoricul pe persoane începe din acel moment.</p>'}`
+  };
+  const inca = async () => {
+    if (busy || gata) return; busy = true; er = ''; lista(); try {
+      if (cutie) { await m.asculta([cutie.id]); const r = await cere(m, cutie, { pana, n: 40 }); if (r.persoane) pers = r.persoane; L.push(...r.m.map(x => ({ ts: x.t, text: x.x, prio: x.p, la: (x.l || []).map(l => { const [c, q] = l.split(':'); return { c, p: q || '' } }), er: x.e }))); pana = r.urm ?? null; gata = pana == null;
+        // messages that skipped the router (critical alarms, the shared P1 flow) are only in the Homey timeline: added without a recipient
+        cr ??= await m.hub.cronologie().then(C => C.map(x => { const k = /^\[(P\d)\]\s*/.exec(x.text); return { ts: x.t, text: x.text.replace(/^\[P\d\]\s*/, ''), prio: k?.[1], sursa: 'din cronologie, fără destinatar notat', la: [], crud: 1 } }), () => []); const H = L.filter(x => !x.crud), jos = gata ? 0 : H.at(-1)?.ts ?? 0; L = [...H, ...cr.filter(c => c.ts >= jos && !H.some(x => Math.abs(x.ts - c.ts) < 90000 && n(x.text) === n(c.text)))].sort((a, b) => b.ts - a.ts) }
+      else { L = (await m.hub.cronologie()).map(x => ({ ts: x.t, text: x.text, sursa: x.sursa, la: [] })).sort((a, b) => b.ts - a.ts); gata = true }
+    } catch (x) { er = /scope|permission|403|401/i.test(x.message) ? 'Clientul tău Homey nu are dreptul să citească notificările. Bifează-l în Homey Developer Tools, apoi conectează-te din nou.' : x.message } busy = false; if (er) gata = gata || !cutie; filtre(); lista()
+  };
+  h.onclick = e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); if ('mx' in b.dataset) { h.hidden = true; h.onscroll = null } else if ('mp' in b.dataset) { p = b.dataset.mp; filtre(); lista() } else if ('mm' in b.dataset) inca() };
+  h.oninput = e => { if (e.target.id === 'mq') { q = e.target.value; lista() } }; h.onchange = e => { e.stopPropagation(); if (e.target.id === 'mc') { can = e.target.value; lista() } }; h.onscroll = () => { if (cutie && !er && h.scrollTop + h.clientHeight > h.scrollHeight - 300) inca() }; filtre(); inca()
+}

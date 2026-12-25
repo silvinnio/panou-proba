@@ -1,4 +1,4 @@
 Models and textures in this folder are CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
 - *.glb: scanned furniture by Poly Haven (https://polyhaven.com), reduced in size.
-- t/*.webp: Poly Haven and ambientCG (https://ambientcg.com), reduced in size; the "gresie" set was drawn for this project.
+- t/*.webp: Poly Haven and ambientCG (https://ambientcg.com), reduced in size; the "gresie", "caramida", "faianta", "lambriu", "pavaj", "piatra", "pietris", "tapet", "tencuiala" and "vopsea" sets were drawn for this project.
 Credit is not required.

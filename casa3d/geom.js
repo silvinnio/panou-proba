@@ -10,8 +10,9 @@ export function segDist([x, z], [a, b], [c, d]) { const ux = c - a, uz = d - b, 
 export const lShape = (c, k = 0) => { const [x, z, w, d] = c.r, a = x + w, b = z + d, m = x + w / 2, n = z + d / 2; return [[[x, z], [m, z], [m, n], [a, n], [a, b], [x, b]], [[x, z], [a, z], [a, n], [m, n], [m, b], [x, b]], [[x, z], [a, z], [a, b], [m, b], [m, n], [x, n]], [[m, z], [a, z], [a, b], [x, b], [x, n], [m, n]]][k % 4] };
 
 // Room edges -> walls. Edges on the same line are merged; a stretch with rooms on both sides is one inner wall (t = 0).
-// Wall: point(s) = u*s + n*off for s in [a,b]; outward direction = n*t.
-export function walls(rooms, h0 = 2.5) {
+// Wall: point(s) = u*s + n*off for s in [a,b]; outward direction = n*t. parti = its stretches, one per pair of neighbours, each with a key.
+// alese: key -> { fel: 'fara' (no wall) | 'jos' (low, h metres) | 'sticla' }. The key names the rooms, not the place, so it survives resizing.
+export function walls(rooms, h0 = 2.5, alese) {
   const lines = new Map();
   for (const c of rooms) {
     if (c.faraPereti) continue; const p = poly(c), o = Math.sign(area(p)) || 1;
@@ -20,18 +21,24 @@ export function walls(rooms, h0 = 2.5) {
       if (ux < -1e-6 || Math.abs(ux) <= 1e-6 && uz < 0) { ux = -ux; uz = -uz } const nx = -uz, nz = ux, off = A[0] * nx + A[1] * nz, sA = A[0] * ux + A[1] * uz, sB = B[0] * ux + B[1] * uz;
       const ang = Math.round(Math.atan2(uz, ux) * 180 / Math.PI * 2) / 2; let ln = [ang === 90 || ang === -90 ? 90 : ang].flatMap(a => [...lines.values()].filter(l => l.ang === a && Math.abs(l.off - off) < .06))[0];
       if (!ln) lines.set(lines.size, ln = { ang: ang === -90 ? 90 : ang, ux, uz, nx, nz, off, e: [] });
-      ln.e.push([Math.round(Math.min(sA, sB) * 100) / 100, Math.round(Math.max(sA, sB) * 100) / 100, Math.sign(ex * nx + ez * nz), c.inalt || h0])
+      ln.e.push([Math.round(Math.min(sA, sB) * 100) / 100, Math.round(Math.max(sA, sB) * 100) / 100, Math.sign(ex * nx + ez * nz), c.inalt || h0, c.id])
     })
   }
-  const out = [];
+  const out = [], S = [], nrk = new Map();
   for (const { e, ang, ...l } of lines.values()) {
-    const cut = [...new Set(e.flatMap(i => [i[0], i[1]]))].sort((a, b) => a - b); let cur = null;
+    const cut = [...new Set(e.flatMap(i => [i[0], i[1]]))].sort((a, b) => a - b), L = []; S.push([l, L]);
     for (let i = 0; i < cut.length - 1; i++) {
-      const [a, b] = [cut[i], cut[i + 1]], on = e.filter(s => s[0] <= a && s[1] >= b); if (!on.length) { cur = null; continue }
+      const [a, b] = [cut[i], cut[i + 1]], on = e.filter(s => s[0] <= a && s[1] >= b); if (!on.length) continue;
       const pos = on.some(s => s[2] > 0), neg = on.some(s => s[2] < 0), t = pos && neg ? 0 : pos ? 1 : -1, h = Math.max(...on.map(s => s[3]));
-      if (cur && cur.t === t && cur.h === h && cur.b === a) cur.b = b; else out.push(cur = { ...l, a, b, t, h })
+      const k0 = [...new Set(on.map(s => s[4]))].sort().join('+') + `|${ang}|${t}`, K = nrk.get(k0) || nrk.set(k0, []).get(k0); if (!K.includes(l.off)) K.push(l.off); L.push({ a, b, t, h, k0, off: l.off, poz: on.find(s => s[2] < 0)?.[4] || '', neg: on.find(s => s[2] > 0)?.[4] || '' })
     }
   }
+  for (const K of nrk.values()) K.sort((a, b) => a - b);
+  for (const [l, L] of S) { let cur = null; for (const { a, b, t, h, k0, off, poz, neg } of L) {
+    const i = nrk.get(k0).indexOf(off), key = i ? `${k0}#${i}` : k0, p = alese?.[key], fel = p?.fel || '', H = fel === 'jos' ? Math.min(h, p.h || 1) : h, x = { a, b, key, poz, neg }; // the rooms on its +n and -n sides
+   
+    if (cur && cur.t === t && cur.h === H && cur.fel === fel && cur.b === a) { cur.b = b; const u = cur.parti.at(-1); u.key === key ? u.b = b : cur.parti.push(x) } else out.push(cur = { ...l, a, b, t, h: H, fel, parti: [x] })
+  } }
   return out
 }
 export const at = (w, s) => [w.ux * s + w.nx * w.off, w.uz * s + w.nz * w.off];
@@ -79,11 +86,11 @@ export function taie(p, x, z, dir) { // -> two outlines or null
 export function contur(c, p) { c.r = box(p); const [x, z, w, d] = c.r, dr = p.length === 4 && p.every(q => (Math.abs(q[0] - x) < .004 || Math.abs(q[0] - x - w) < .004) && (Math.abs(q[1] - z) < .004 || Math.abs(q[1] - z - d) < .004)); if (dr) delete c.poly; else c.poly = p.map(q => [...q]); return c }
 
 // Devices that are a door or window: their spot is the opening itself. pref(id, rooms beside it) picks the side.
-export const LEGATURI = ['senzor', 'rulou', 'yala'];
+export const LEGATURI = ['senzor', 'rulou', 'yala', 'comanda'];
 export function locLegate(plan, are, pref) {
   const out = {};
   for (const e of plan.etaje) {
-    if (!e.usi?.length) continue; const W = walls(e.camere, e.h || 2.6);
+    if (!e.usi?.length) continue; const W = walls(e.camere, e.h || 2.6, e.pereti);
     for (const u of e.usi) {
       const L = LEGATURI.map(k => u[k]).filter(i => i && are(i)), n = L.length && nearWall(W, u.x, u.z); if (!n) continue;
       L.forEach((id, k) => {
@@ -94,3 +101,18 @@ export function locLegate(plan, are, pref) {
   }
   return out
 }
+
+// The part of a room outline that a stair cuts out (convex q), pulled in a little so the hole never touches the edge of the floor.
+export function gol(p, q) {
+  if (area(q) < 0) q = [...q].reverse(); let r = p; q.forEach((A, i) => { const B = q[(i + 1) % q.length], s = v => (B[0] - A[0]) * (v[1] - A[1]) - (B[1] - A[1]) * (v[0] - A[0]), o = []; r.forEach((v, j) => { const w = r[(j + 1) % r.length], a = s(v), b = s(w); if (a >= 0) o.push(v); if (a > 0 !== b > 0 && a !== b) { const t = a / (a - b); o.push([v[0] + (w[0] - v[0]) * t, v[1] + (w[1] - v[1]) * t]) } }); r = o });
+  if (r.length < 3 || Math.abs(area(r)) < .2) return null; const c = r.reduce((s, v) => [s[0] + v[0] / r.length, s[1] + v[1] / r.length], [0, 0]); return r.map(([x, z]) => { const d = Math.hypot(x - c[0], z - c[1]) || 1, k = Math.max(.5, 1 - .09 / d); return [c[0] + (x - c[0]) * k, c[1] + (z - c[1]) * k] })
+}
+// Rooms that light and air reach from this one, because no wall stands between them.
+export const deschise = W => { const M = {}; for (const w of W) if (w.fel === 'fara' && w.t === 0) for (const p of w.parti) { const c = p.key.split('|')[0].split('+'); for (const a of c) for (const b of c) if (a !== b) (M[a] ??= new Set).add(b) } return M };
+
+// How much of a wall stands behind other walls, seen from the camera: 0 = first in line, 1 = one wall before it, 1.4 = one before most of it, two before the rest.
+export function rand(W, w, cx, cz) {
+  let s = 0; for (let i = 0; i < 9; i++) { const [x, z] = at(w, w.a + (w.b - w.a) * (i + .5) / 9); for (const o of W) if (o !== w && o.fel !== 'fara' && taieZid(o, x, z, cx, cz, .15) >= 0) s++ } return s / 9
+}
+// Where the line from a point to the camera meets a wall: 0..1 along the line, or -1. dmin = ignore a wall closer than this to the point.
+export function taieZid(w, x, z, cx, cz, dmin = .12) { const a = x * w.nx + z * w.nz - w.off, b = cx * w.nx + cz * w.nz - w.off; if (a > 0 === b > 0 || Math.abs(a) < dmin) return -1; const t = a / (a - b), s = (x + (cx - x) * t) * w.ux + (z + (cz - z) * t) * w.uz; return s > w.a && s < w.b ? t : -1 }

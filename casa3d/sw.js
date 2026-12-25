@@ -1,6 +1,6 @@
 // Network first, checked with the server every time (never the browser's own copy), so all files are always of one version.
 // The cache only lets the app shell start offline. Homey data is never cached here.
-const V = '0.5.0', C = 'casa3d-' + V, J = ['app.js', 'casa.js', 'reguli.js', 'homey.js', 'demo.js', 'editor.js', 'geom.js', 'modele.js', 'piese.js', 'real.js', 'piese_real.js', 'RoomEnvironment.js', 'RoundedBoxGeometry.js', 'gltf.min.js', 'three.module.min.js', 'OrbitControls.js'].map(f => `${f}?v=${V}`), F = ['./', ...J, 'manifest.webmanifest', 'icon-192.png'];
+const V = '0.6.0', C = 'casa3d-' + V, J = ['app.js', 'casa.js', 'reguli.js', 'homey.js', 'demo.js', 'editor.js', 'geom.js', 'stari.js', 'iconuri.js', 'forme.js', 'explod.js', 'ferestre.js', 'mesaje.js', 'modele.js', 'piese.js', 'real.js', 'piese_real.js', 'RoomEnvironment.js', 'RoundedBoxGeometry.js', 'gltf.min.js', 'three.module.min.js', 'OrbitControls.js'].map(f => `${f}?v=${V}`), F = ['./', ...J, 'manifest.webmanifest', 'icon-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('casa3d-') && x !== C).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

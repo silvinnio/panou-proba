@@ -7,22 +7,44 @@ const CAPS = {
   lumina: { onoff: bool, dim: num01, light_hue: num01, light_saturation: num01, light_temperature: num01, light_mode: v => v === 'color' || v === 'temperature' },
   rulou: { windowcoverings_set: num01, windowcoverings_state: v => ['up', 'idle', 'down'].includes(v) },
   priza: { onoff: bool }, tv: { onoff: bool }, boxa: { speaker_playing: bool, volume_set: num01, volume_mute: bool },
+  yala: { locked: bool }, poarta: { garagedoor_closed: bool }, tehnic: { onoff: bool }, altul: { onoff: bool },
 };
-// Never commanded from here, whatever class or policy someone gives them.
-const DENY = /ariston|centrala|siren|pompa|robinet|vana|sprinkler|releu usa|usa garaj|frigider|dedurizator|dezumidificator|watchdog|termostat|inundatie|\bups\b/;
-const BLOCK = ['lock', 'garagedoor', 'heatpump', 'siren', 'homealarm', 'valve', 'waterheater', 'boiler', 'thermostat', 'heater', 'evcharger', 'car'];
-const ASK = /raspberry|synology|\bnas\b|router|server|spalat|xbox/; // switching these off can lose data or a running job
-// 'interzis' (fixed) | 'citire' | 'confirmare' | 'direct'
+// Never commanded from here, whatever class or policy someone gives them: heating and cooling, sirens and smoke alarms, the bare relay
+// behind the garage door, and the UPS that feeds Homey and the router (switched off, nothing could be switched on again from here).
+const DENY = /ariston|centrala|termostat|climat|incalzir|racire|dezumidificator|aer cond|watchdog|siren|alarma|inundatie|flow apa calda|usa garaj releu|\bregim\b|\bups\b/;
+const BLOCK = ['heatpump', 'siren', 'homealarm', 'smokealarm', 'waterheater', 'boiler', 'thermostat', 'heater', 'airconditioning', 'car'];
+const ASK = /raspberry|synology|\bnas\b|router|server|spalat|xbox|frigider|pompa|robinet|vana|sprinkler|dedurizator|siguranta|breaker|priza generala/; // water, data, food: asked in words every time
+// Lock and garage door are commanded both ways, with a question every time (user's decision, 2026-12-25).
+const CRITIC = ['yala', 'poarta', 'tehnic', 'altul'];
+export const buton = d => d.kind === 'poarta' && !('garagedoor_closed' in d.caps) ? Object.keys(d.caps).find(k => /button/.test(k)) : undefined; // a garage door that only has a push button
+// 'interzis' (fixed) | 'citire' | 'critic' (says what will happen, then asks) | 'confirmare' (second tap) | 'direct'
 export function politica(dev) {
-  const k = dev.kind || kindOf(dev); if (!CAPS[k] || BLOCK.includes(dev.class) || BLOCK.includes(dev.realClass) || DENY.test(norm(dev.name))) return CAPS[k] || k === 'tehnic' || BLOCK.includes(dev.class) ? 'interzis' : 'citire';
-  const p = ['citire', 'confirmare', 'direct'].includes(dev.pol) ? dev.pol : ['lumina', 'boxa'].includes(k) ? 'direct' : ['tv', 'rulou'].includes(k) ? 'confirmare' : 'citire'; return p === 'direct' && ASK.test(norm(dev.name)) ? 'confirmare' : p
+  const k = dev.kind || kindOf(dev), n = norm(dev.name); if (!CAPS[k] || BLOCK.includes(dev.class) || BLOCK.includes(dev.realClass) || DENY.test(n)) return CAPS[k] || BLOCK.includes(dev.class) ? 'interzis' : 'citire';
+  if (!Object.keys(CAPS[k]).some(c => c in dev.caps && dev.set?.[c] !== false) && !buton({ ...dev, kind: k })) return 'citire'; if (dev.pol === 'citire') return 'citire'; if (CRITIC.includes(k) || ASK.test(n)) return 'critic';
+  return ['confirmare', 'direct'].includes(dev.pol) ? dev.pol : ['lumina', 'boxa'].includes(k) ? 'direct' : 'confirmare'
+}
+// A command that must not leave now, whoever asks: the reason in words, or null. vars: Map of Homey variables
+export function piedica(d, want, devs, vars) {
+  if (d.kind !== 'tehnic' && d.kind !== 'priza' || want.onoff !== true) return null; const n = norm(d.name), D = [...devs], v = re => [...(vars?.values?.() || [])].some(x => re.test(norm(x.name)) && x.value === true); if (!/^(pompa apa|robinet|vana)/.test(n)) return null;
+  if (D.some(x => x.caps.alarm_water === true)) return 'Un detector de apă este în alarmă. Apa rămâne oprită până se usucă.'; if (v(/^apa blocaj inundatie$/)) return 'Blocajul de inundație este activ în Homey.';
+  if (/^pompa/.test(n) && D.some(x => /^lipsa apa/.test(norm(x.name)) && x.caps.onoff === true)) return 'Lipsește apa din rețea: pompa ar merge în gol.'; if (/^pompa/.test(n) && v(/^apa blocaj pompa$/)) return 'Pompa este blocată de protecția din Homey.'; return null
+}
+// The functions of one device the user can take off the map, one by one (dev.nu = the ones taken off). [key, name]
+const NF = { yala: { incuie: 'Încuie', descuie: 'Descuie' }, poarta: { deschide: 'Deschide', inchide: 'Închide' }, rulou: { deschide: 'Deschide', inchide: 'Închide', pozitie: 'Poziție exactă' }, lumina: { porneste: 'Aprinde', opreste: 'Stinge', dim: 'Intensitate', culoare: 'Culoare' }, boxa: { porneste: 'Redă', opreste: 'Pauză', volum: 'Volum' } };
+export function functie(dev, cap, val) { // which of them one command is
+  if (cap === 'locked') return val ? 'incuie' : 'descuie'; if (cap === 'garagedoor_closed') return val ? 'inchide' : 'deschide'; if (cap === buton(dev)) { const o = dev.usaDe?.(); return o == null ? 'buton' : o ? 'inchide' : 'deschide' }
+  if (cap === 'windowcoverings_state') return { up: 'deschide', down: 'inchide' }[val] || 'stop'; if (cap === 'windowcoverings_set') return val === 1 ? 'deschide' : val === 0 ? 'inchide' : 'pozitie'; if (cap === 'dim') return 'dim'; if (/^light_/.test(cap)) return 'culoare'; if (/^volume/.test(cap)) return 'volum'; return val ? 'porneste' : 'opreste'
+}
+export function functii(dev) {
+  const k = dev.kind || kindOf(dev), c = dev.caps, apa = /^(robinet|vana)/.test(norm(dev.name)); if (['interzis'].includes(politica(dev)) || politica({ ...dev, pol: undefined }) === 'citire') return [];
+  return Object.entries(NF[k] || (apa ? { porneste: 'Deschide apa', opreste: 'Închide apa' } : { porneste: 'Pornește', opreste: 'Oprește' })).filter(([f]) => f === 'dim' ? 'dim' in c : f === 'culoare' ? 'light_hue' in c : f === 'volum' ? 'volume_set' in c : f === 'pozitie' ? 'windowcoverings_set' in c : k === 'boxa' ? 'speaker_playing' in c : true)
 }
 export function mayCommand(dev, cap, val) {
-  if (dev.available === false || !(cap in dev.caps)) return false;
-  const p = politica(dev), f = CAPS[dev.kind || kindOf(dev)]?.[cap]; return (p === 'direct' || p === 'confirmare') && !!f && f(val)
+  if (dev.available === false || !(cap in dev.caps) || dev.set?.[cap] === false) return false;
+  if (dev.nu?.length) { const f = functie(dev, cap, val); if (dev.nu.includes(f) || f === 'buton' && dev.nu.some(x => ['deschide', 'inchide'].includes(x))) return false } const p = politica(dev), f = cap === buton(dev) ? v => v === true : CAPS[dev.kind || kindOf(dev)]?.[cap]; return ['direct', 'confirmare', 'critic'].includes(p) && !!f && f(val)
 }
 
-// Water and heating equipment: always read-only, shown with its real state.
+// Water and heating equipment, shown with its real state.
 const TEHNIC = /^(pompa apa|centrala ariston|centrala\b|robinet apa|vana apa|dedurizator)/, AVARIE = /^(lipsa apa|presiune joasa)/;
 export const PRAG = 20; // W. Measured over 24 h on 2026-12-25: water pump 2-4 W idle, 63 W or more running; boiler 6 W idle, about 55 W working
 export function tehnic(d) { // -> { on, merge, text }
@@ -49,7 +71,9 @@ export function energie(devs) {
 export function deLa(L, de, acum) { const P = L.map(e => [+new Date(e.t), e.v]).filter(e => numar(e[1])).sort((a, b) => a[0] - b[0]); if (!P.length) return null; const i = P.filter(e => e[0] <= de).at(-1) || P[0], v = (numar(acum) ? acum : P.at(-1)[1]) - i[1]; return v >= 0 ? { v, t: Math.max(de, i[0]) } : null }
 
 // ---- temperature of a room: its own sensor, else the room its floor is heated from. c.clima: '' | room id | 'fara'; e.clima: room id
-export function sursaClima(plan, id, are) { for (const e of plan.etaje) { const c = e.camere.find(c => c.id === id); if (!c) continue; if (c.clima === 'fara') return null; if (c.clima && are(c.clima)) return c.clima; if (are(id)) return id; return e.clima && are(e.clima) ? e.clima : null } return are(id) ? id : null }
+export function sursaClima(plan, id, are) { for (const e of plan.etaje) { const c = e.camere.find(c => c.id === id); if (!c) continue; if (c.clima === 'fara') return null; if (c.clima && are(c.clima)) return c.clima; if (are(id)) return id; if (c.termo && are(c.termo)) return c.termo; return e.clima && are(e.clima) ? e.clima : null } return are(id) ? id : null }
+// Which thermostat heats a room: the one chosen for it (c.termo), its own, else the one its floor shares. are(id) = that room has a thermostat
+export function sursaTermo(plan, id, are) { for (const e of plan.etaje) { const c = e.camere.find(c => c.id === id); if (!c) continue; if (c.termo === 'fara') return null; if (c.termo && are(c.termo)) return c.termo; if (are(id)) return id; if (c.clima && c.clima !== 'fara' && are(c.clima)) return c.clima; return e.clima && are(e.clima) ? e.clima : null } return are(id) ? id : null }
 
 // ---- a plan file that only adds to the user's own plan: j.adauga = { etaje: [id], camere: [{ id, veche, ...changes }], clima: { floor: room } }
 export function imbina(plan, loc, cfg, j) {
@@ -83,7 +107,7 @@ export function kindOf(d) {
   if (has('alarm_contact') && d.class === 'sensor') return 'contact';
   if (has('measure_temperature') && has('measure_humidity') && !/frigider/.test(n)) return 'climat';
   if (has('measure_power') && has('onoff')) return 'priza';
-  return null; // timers, routers, virtual devices: not on the map
+  return null; // timers, routers, virtual devices: on the map only if the user picks them (kind 'altul')
 }
 
 // Which room does a device belong to? Zone first; generic zones fall back to words in the device name.
@@ -158,13 +182,14 @@ export function checkPlan(p) {
   for (const c of [...p.etaje.flatMap(e => e.camere), ...(p.exterior || [])]) {
     if (!c.id || !c.nume || !Array.isArray(c.r) || c.r.length !== 4 || !c.r.every(Number.isFinite) || c.r[2] <= 0 || c.r[3] <= 0) throw new Error('Cameră greșită în plan: ' + (c.nume || c.id || '?'));
     if (ids.has(c.id)) throw new Error('Cameră dublată în plan: ' + c.nume); ids.add(c.id);
+    if (c.goluri && !(Array.isArray(c.goluri) && c.goluri.every(g => Array.isArray(g) && g.length === 4 && g.every(Number.isFinite)))) throw new Error('Gol de scară greșit la ' + c.nume);
     if (c.poly && (!Array.isArray(c.poly) || c.poly.length < 3 || !c.poly.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)))) throw new Error('Contur greșit la camera ' + c.nume);
   }
   for (const e of p.etaje) {
-    for (const c of e.camere) if (c.goluri && !(Array.isArray(c.goluri) && c.goluri.every(g => Array.isArray(g) && g.length === 4 && g.every(Number.isFinite)))) throw new Error('Gol de scară greșit la ' + c.nume);
     for (const o of e.usi || []) if (![o.x, o.z, o.w].every(Number.isFinite) || o.w <= 0) throw new Error('Ușă sau fereastră greșită pe ' + e.nume);
     for (const m of e.mobila || []) if (![m.x, m.z].every(Number.isFinite) || !Array.isArray(m.s) || !m.s.every(v => Number.isFinite(v) && v > 0)) throw new Error('Mobilă greșită pe ' + e.nume);
   }
+  for (const m of p.extMobila || []) if (![m.x, m.z].every(Number.isFinite) || !Array.isArray(m.s) || !m.s.every(v => Number.isFinite(v) && v > 0)) throw new Error('Obiect greșit în curte');
   return p;
 }
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 0.03 : a === b;
@@ -184,7 +209,7 @@ export class Comenzi {
       try { const caps = await this.read(dev.id); if (c.st !== 'trimis') return; Object.entries(want).every(([k, v]) => near(caps[k], v)) ? this.#end(dev.id, c, 'confirmat', this.watch) : this.#end(dev.id, c, 'neconfirmat', 8000); }
       catch { if (c.st === 'trimis') this.#end(dev.id, c, 'neconfirmat', 8000); }
     }, wait);
-    try { for (const [k, v] of Object.entries(want)) await this.send(dev.id, k, v); }
+    try { for (const [k, v] of Object.entries(want)) await this.send(dev.id, k, v); if (buton(dev) in want) { this.#end(dev.id, c, 'primit', 8000); return 'ok' } /* a push button has no state to wait for */ }
     catch (e) { c.err = e?.message || String(e); if (c.st === 'trimis') this.#end(dev.id, c, 'eroare', 8000); return 'eroare'; }
     this.seen(dev.id, dev.caps); return 'ok';
   }

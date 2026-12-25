@@ -1,6 +1,6 @@
 // Builds the 3D pieces: furniture and device models from files (Kenney, Quaternius, CC0) or simple shapes drawn here.
 import * as T from 'three'; import { MOBILA, TIP } from './modele.js';
-import { stare, clip, mat } from './real.js'; let PR = null; export const cuReal = async () => { PR ??= await import('./piese_real.js') };
+import { FORME } from './forme.js'; import { stare, clip, mat } from './real.js'; let PR = null; export const cuReal = async () => { PR ??= await import('./piese_real.js') };
 const box = new T.BoxGeometry(1, 1, 1), cyl = new T.CylinderGeometry(.5, .5, 1, 20), cone = new T.ConeGeometry(.5, 1, 14), ball = new T.SphereGeometry(.5, 14, 10), shared = new Set([box, cyl, cone, ball]);
 const files = new Map(); let loader = null;
 const load = f => { if (!files.has(f)) files.set(f, (loader ??= import('./gltf.min.js').then(m => new m.GLTFLoader())).then(l => l.loadAsync(`./${f.includes('_') || f === 'x' ? 'real' : 'modele'}/${f}.glb`)).then(g => { const b = new T.Box3().setFromObject(g.scene); return { o: g.scene, c: b.getCenter(new T.Vector3()), s: b.getSize(new T.Vector3()), y: b.min.y } }).catch(e => { files.delete(f); throw e })); return files.get(f) };
@@ -34,10 +34,12 @@ const DRAW = {
   scara_jos(g, w, h, d, c) { const m = M(c || '#a98767'), n = 14; for (let i = 0; i < n; i++) add(g, box, m, [w, .06, d / n + .02], [0, -h * (i + 1) / n + h / n - .03, -d / 2 + (i + .5) * d / n]) }, // seen through the hole in the floor
   scara(g, w, h, d, c) { const m = M(c || '#a98767'), n = 14; for (let i = 0; i < n; i++) add(g, box, m, [w, h * (i + 1) / n, d / n], [0, h * (i + 1) / n / 2, d / 2 - (i + .5) * d / n]) },
 };
+const ROL = { fix: '#8d979f', stofa: '#a79d92', accent: '#c98f5a', alb: '#f3f0ea', lemn: '#b58a62', corp: '#e6e1d8', negru: '#2b2730', inox: '#c9ccd0', gri: '#8f8890', blat: '#5b5650', picior: '#3a3a40', oglinda: '#dfe6ea', sticla: '#1b181d', zid: '#efe6dc', metal: '#4b4f55', scoarta: '#6b4a34', frunze: '#4c7a44', frunze2: '#5f8f4f', apa: '#4aa3dc', piatra: '#a9a49c', tigla: '#8a4b3a', pamant: '#5a4436', floare: '#d9577a', floare2: '#e8c25a' };
+function masurat(k, g, s, p, c) { for (const q of FORME[k](s, p).o) { const m = M((q.m === 'fix' || c && ['corp', 'lemn', 'zid'].includes(q.m) && !g.userData.fix) && c ? c : ROL[q.m] || '#b79f88'), [w, h, d] = q.s, e = q.f === 'b' || q.f === 's' ? [w, h, d] : [2 * w, h, 2 * d * (q.sc?.[2] || 1)]; if (q.sc) e[2] = 2 * w * q.sc[2]; if (q.rot && q.f === 'c') add(g, cyl, m, e, q.p, q.rot); else add(g, q.f === 'b' ? box : q.f === 's' ? ball : q.f === 'k' ? cone : cyl, m, e, q.f === 's' ? q.p : [q.p[0], q.p[1] + h / 2, q.p[2]], q.rot) } }
 // Returns a group at once; file models fill it when loaded. ready() is called after that. g.userData.lum = glowing material
 const umbre = g => g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true } });
-export function piesa(k, s, color, ready) {
-  const def = MOBILA[k] || TIP[k], g = new T.Group(); if (!def || !s[1]) return g; const [w, h, d] = s, R = stare.real && PR, file = R ? PR.FISIER[k]?.[0] : def[2];
+export function piesa(k, s, color, ready, par) {
+  const def = MOBILA[k] || TIP[k], g = new T.Group(); if (!def || !s[1]) return g; if (FORME[k]) { if (stare.real && PR) { PR.masurat(k, g, s, par, color); umbre(g) } else { g.userData.fix = MOBILA[k]?.[4]?.fix; masurat(k, g, s, par, color) } return g } const [w, h, d] = s, R = stare.real && PR, file = R ? PR.FISIER[k]?.[0] : def[2];
   if (!file) { g.userData.lum = ((R && PR.REAL[k]) || DRAW[k] || DRAW.cutie)(g, w, h, d, color) || null; if (R) umbre(g); return g }
   load(file).then(({ o, c, s: b, y }) => {
     if (g.userData.dead) return; const m = o.clone(true), own = new Map(); let big = null, most = 0;
