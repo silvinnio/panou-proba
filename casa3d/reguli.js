@@ -57,21 +57,31 @@ export function kindOf(d) {
 
 // Which room does a device belong to? Zone first; generic zones fall back to words in the device name.
 export function roomOf(dev, zones, rooms) {
-  const byZone = new Map(); rooms.forEach(r => (r.zone || [r.nume]).forEach(z => byZone.set(norm(z), r)));
+  const byZone = new Map(), byId = new Map(); rooms.forEach(r => { if (r.zona) byId.set(r.zona, r); else (r.zone || [r.nume]).forEach(z => byZone.set(norm(z), r)) });
   const path = []; let z = zones[dev.zone], guard = 0;
   while (z && guard++ < 12) { path.push(z); z = zones[z.parent]; }
-  let hit = null;
-  for (const p of path) { hit = byZone.get(norm(cleanZone(p.name))); if (hit) break; }
+  let hit = null, tehnica = false;
+  for (const p of path) { hit = byId.get(p.id) || byZone.get(norm(cleanZone(p.name))); if (hit) { tehnica = hit.generic || /tehnic/.test(norm(cleanZone(p.name))); break } } // the technical zone holds devices that sit in other rooms: their names say where
+  const alias = r => r.alias || (/curte|gradina/.test(norm(r.nume)) ? ['curte', 'poarta', 'alee'] : /garaj|garage/.test(norm(r.nume)) ? ['garaj', 'garage'] : []);
   if (!hit) return null; // test zones and the like stay unplaced
   const cam = dev.class === 'camera' || dev.class === 'doorbell';
-  if (!hit.generic && !cam) return hit;
+  if (!tehnica && !cam) return hit;
   // longest room name contained in the device name wins ("Baie etaj" before "Baie")
   const n = ' ' + norm(dev.name) + ' ';
-  if (cam) { const o = rooms.find(r => (r.alias || []).some(a => n.includes(' ' + norm(a) + ' ')) && !/garaj/.test(norm(r.nume))); if (o) return o; }
-  const named = rooms.filter(r => !r.generic && [r.nume, ...(r.alias || [])].some(a => n.includes(' ' + norm(a) + ' ')))
+  if (cam) { const o = rooms.find(r => alias(r).some(a => n.includes(' ' + norm(a) + ' ')) && !/garaj/.test(norm(r.nume))); if (o) return o; }
+  const named = rooms.filter(r => r !== hit && !r.generic && [r.nume, ...(r.zona ? r.zone || [] : []), ...alias(r)].some(a => n.includes(' ' + norm(a) + ' ')))
     .sort((a, b) => norm(b.nume).length - norm(a.nume).length)[0];
   return named || hit;
 }
+
+// Homey zones a room can stand for: [{id, name, path, dev}]. Zones without a readable name belong to their parent.
+const citibil = z => /\p{L}/u.test(cleanZone(z.name));
+export function listaZone(zones) {
+  const out = [], walk = (p, path) => Object.values(zones).filter(z => z.parent === p).sort((a, b) => a.name.localeCompare(b.name, 'ro', { numeric: true })).forEach(z => { const n = cleanZone(z.name), ok = citibil(z); if (ok) out.push({ id: z.id, name: n, path }); walk(z.id, ok ? [...path, n] : path) });
+  Object.values(zones).filter(z => !z.parent).forEach(r => walk(r.id, [])); return out
+}
+// The room zone that owns a device: the closest zone upwards that some room stands for.
+export function zonaLui(zone, zones, folosite) { let z = zones[zone], g = 0; while (z && g++ < 12) { if (folosite.has(z.id)) return z.id; z = zones[z.parent] } return null }
 
 // Provisional layout built from the live zone tree: nothing about the house is stored in the public code.
 export function planFromZones(zones) {
@@ -81,7 +91,7 @@ export function planFromZones(zones) {
   const kids = z => all.filter(k => k.parent === z.id && real(k)).sort((a, b) => order(a) - order(b));
   const OUT = /curte|terasa|gradina|balcon/, SKIP = /^(test|v\d+)$/, TOP = /mansarda|pod/, LOW = /beci|subsol|pivnita/, TECH = /tehnica/, GAR = /garaj|garage/;
   const etaje = [], ext = [], extra = [], low = [], top = [];
-  const room = (z, o = {}) => ({ id: z.id, nume: GAR.test(norm(z.name)) ? 'Garaj' : cleanZone(z.name), zone: [cleanZone(z.name)], alias: GAR.test(norm(z.name)) ? ['garaj', 'garage'] : [], ...o });
+  const room = (z, o = {}) => ({ id: z.id, nume: GAR.test(norm(z.name)) ? 'Garaj' : cleanZone(z.name), zone: [cleanZone(z.name)], zona: z.id, alias: GAR.test(norm(z.name)) ? ['garaj', 'garage'] : [], ...o });
   for (const z of root ? kids(root) : []) {
     const n = norm(cleanZone(z.name));
     if (SKIP.test(n)) continue;

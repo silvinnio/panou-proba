@@ -51,3 +51,35 @@ export function toWall(c, x, z, depth, max = .5) {
 }
 // 1 = solid, about 0.07 = see through. dx,dz: horizontal direction to the camera; up: 0 level, 1 straight above.
 export function wallOpacity(w, dx, dz, up) { const n = w.nx * dx + w.nz * dz, f = (w.t === 0 ? Math.abs(n) * .9 : n * w.t) * (1 - up ** 4), s = cl((f - .08) / .32, 0, 1); return 1 - .93 * s * s * (3 - 2 * s) }
+
+// The straight cut through a room at a point: dir 'v' = up-down line at x, 'o' = left-right line at z. Ends on the two nearest walls.
+export function coarda(p, x, z, dir) {
+  const k = dir === 'v' ? 0 : 1, at = [x, z][k], o = [x, z][1 - k]; let lo = null, hi = null;
+  p.forEach((A, i) => { const B = p[(i + 1) % p.length]; if ((A[k] <= at) === (B[k] <= at)) return; const v = A[1 - k] + (at - A[k]) * (B[1 - k] - A[1 - k]) / (B[k] - A[k]), e = { i, v, p: k ? [v, at] : [at, v] }; if (v <= o && (!lo || v > lo.v)) lo = e; if (v > o && (!hi || v < hi.v)) hi = e });
+  return lo && hi && inside(p, x, z) ? [lo, hi] : null
+}
+export function taie(p, x, z, dir) { // -> two outlines or null
+  const c = coarda(p, x, z, dir); if (!c) return null; let [a, b] = c; if (a.i > b.i) [a, b] = [b, a]; const r = v => [+v[0].toFixed(3), +v[1].toFixed(3)], n = p.length, A = [r(a.p)], B = [r(b.p)];
+  for (let i = a.i + 1; i <= b.i; i++) A.push(p[i]); A.push(r(b.p)); for (let i = b.i + 1; i <= a.i + n; i++) B.push(p[i % n]); B.push(r(a.p));
+  const cur = q => { q = q.filter((v, i) => { const w = q[(i + 1) % q.length]; return Math.hypot(v[0] - w[0], v[1] - w[1]) > .005 }); return q.filter((v, i) => { const u = q[(i + q.length - 1) % q.length], w = q[(i + 1) % q.length]; return Math.abs((v[0] - u[0]) * (w[1] - v[1]) - (v[1] - u[1]) * (w[0] - v[0])) > 1e-4 }) };
+  const o = [cur(A), cur(B)]; return o.every(q => q.length > 2 && Math.abs(area(q)) > .15) ? o : null
+}
+// Set a room outline; a plain rectangle needs no list of corners.
+export function contur(c, p) { c.r = box(p); const [x, z, w, d] = c.r, dr = p.length === 4 && p.every(q => (Math.abs(q[0] - x) < .004 || Math.abs(q[0] - x - w) < .004) && (Math.abs(q[1] - z) < .004 || Math.abs(q[1] - z - d) < .004)); if (dr) delete c.poly; else c.poly = p.map(q => [...q]); return c }
+
+// Devices that are a door or window: their spot is the opening itself. pref(id, rooms beside it) picks the side.
+export const LEGATURI = ['senzor', 'rulou', 'yala'];
+export function locLegate(plan, are, pref) {
+  const out = {};
+  for (const e of plan.etaje) {
+    if (!e.usi?.length) continue; const W = walls(e.camere, e.h || 2.6);
+    for (const u of e.usi) {
+      const L = LEGATURI.map(k => u[k]).filter(i => i && are(i)), n = L.length && nearWall(W, u.x, u.z); if (!n) continue;
+      L.forEach((id, k) => {
+        const [x, z] = at(n.w, n.s + (k - (L.length - 1) / 2) * .4), q = [1, -1].map(d => e.camere.find(c => !c.faraPereti && inside(poly(c), x + n.w.nx * d * .15, z + n.w.nz * d * .15))).filter(Boolean), c = q.length > 1 ? pref(id, q) || q[0] : q[0];
+        if (c) out[id] = [c.id, +cl((x - c.r[0]) / c.r[2], 0, 1).toFixed(3), +cl((z - c.r[1]) / c.r[3], 0, 1).toFixed(3), 0]
+      })
+    }
+  }
+  return out
+}
