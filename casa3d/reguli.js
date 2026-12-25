@@ -14,16 +14,28 @@ const BLOCK = ['lock', 'garagedoor', 'heatpump', 'siren', 'homealarm', 'valve', 
 const ASK = /raspberry|synology|\bnas\b|router|server|spalat|xbox/; // switching these off can lose data or a running job
 // 'interzis' (fixed) | 'citire' | 'confirmare' | 'direct'
 export function politica(dev) {
-  const k = dev.kind || kindOf(dev); if (!CAPS[k] || BLOCK.includes(dev.class) || BLOCK.includes(dev.realClass) || DENY.test(norm(dev.name))) return CAPS[k] || BLOCK.includes(dev.class) ? 'interzis' : 'citire';
-  const p = ['citire', 'confirmare', 'direct'].includes(dev.pol) ? dev.pol : ['lumina', 'rulou', 'boxa'].includes(k) ? 'direct' : k === 'tv' ? 'confirmare' : 'citire'; return p === 'direct' && ASK.test(norm(dev.name)) ? 'confirmare' : p
+  const k = dev.kind || kindOf(dev); if (!CAPS[k] || BLOCK.includes(dev.class) || BLOCK.includes(dev.realClass) || DENY.test(norm(dev.name))) return CAPS[k] || k === 'tehnic' || BLOCK.includes(dev.class) ? 'interzis' : 'citire';
+  const p = ['citire', 'confirmare', 'direct'].includes(dev.pol) ? dev.pol : ['lumina', 'boxa'].includes(k) ? 'direct' : ['tv', 'rulou'].includes(k) ? 'confirmare' : 'citire'; return p === 'direct' && ASK.test(norm(dev.name)) ? 'confirmare' : p
 }
 export function mayCommand(dev, cap, val) {
   if (dev.available === false || !(cap in dev.caps)) return false;
   const p = politica(dev), f = CAPS[dev.kind || kindOf(dev)]?.[cap]; return (p === 'direct' || p === 'confirmare') && !!f && f(val)
 }
 
+// Water and heating equipment: always read-only, shown with its real state.
+const TEHNIC = /^(pompa apa|centrala ariston|centrala\b|robinet apa|vana apa|dedurizator)/, AVARIE = /^(lipsa apa|presiune joasa)/;
+export const PRAG = 20; // W. Measured over 24 h on 2026-12-25: water pump 2-4 W idle, 63 W or more running; boiler 6 W idle, about 55 W working
+export function tehnic(d) { // -> { on, merge, text }
+  const n = norm(d.name), w = d.caps.measure_power, on = d.caps.onoff; if (/^(robinet|vana)/.test(n)) return { on: on === true, merge: false, text: typeof on === 'boolean' ? (on ? 'Deschis' : 'Închis') : 'Stare necunoscută' };
+  if (typeof w !== 'number') return { on: on === true, merge: false, text: typeof on === 'boolean' ? (on ? 'Alimentată' : 'Fără alimentare') : 'Stare necunoscută' };
+  const merge = w > PRAG, W = `${Math.round(w)} W`; if (/^dedurizator/.test(n)) return { on: on !== false, merge: false, text: on === false ? 'Fără alimentare' : `Alimentat, ${W}` }; return { on: merge, merge, text: on === false ? 'Fără alimentare' : merge ? `Funcționează, ${W}` : `În așteptare, ${W}` }
+}
+
 export function kindOf(d) {
   const c = d.caps, has = k => k in c, n = norm(d.name);
+  if (AVARIE.test(n) && has('onoff')) return 'avarie';
+  if (TEHNIC.test(n) && has('onoff')) return 'tehnic';
+  if (d.presiune) return 'presiune';
   if (d.class === 'light' && has('onoff')) return 'lumina';
   if (d.class === 'speaker' && (has('speaker_playing') || has('volume_set'))) return 'boxa';
   if (d.class === 'tv' && has('onoff')) return 'tv';

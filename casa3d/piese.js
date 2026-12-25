@@ -1,9 +1,10 @@
 // Builds the 3D pieces: furniture and device models from files (Kenney, Quaternius, CC0) or simple shapes drawn here.
 import * as T from 'three'; import { MOBILA, TIP } from './modele.js';
+import { stare, clip, mat } from './real.js'; let PR = null; export const cuReal = async () => { PR ??= await import('./piese_real.js') };
 const box = new T.BoxGeometry(1, 1, 1), cyl = new T.CylinderGeometry(.5, .5, 1, 20), cone = new T.ConeGeometry(.5, 1, 14), ball = new T.SphereGeometry(.5, 14, 10), shared = new Set([box, cyl, cone, ball]);
 const files = new Map(); let loader = null;
-const load = f => { if (!files.has(f)) files.set(f, (loader ??= import('./gltf.min.js').then(m => new m.GLTFLoader())).then(l => l.loadAsync(`./modele/${f}.glb`)).then(g => { const b = new T.Box3().setFromObject(g.scene); return { o: g.scene, c: b.getCenter(new T.Vector3()), s: b.getSize(new T.Vector3()), y: b.min.y } }).catch(e => { files.delete(f); throw e })); return files.get(f) };
-const M = (c, o = {}) => new T.MeshLambertMaterial({ color: c, ...o });
+const load = f => { if (!files.has(f)) files.set(f, (loader ??= import('./gltf.min.js').then(m => new m.GLTFLoader())).then(l => l.loadAsync(`./${f.includes('_') || f === 'x' ? 'real' : 'modele'}/${f}.glb`)).then(g => { const b = new T.Box3().setFromObject(g.scene); return { o: g.scene, c: b.getCenter(new T.Vector3()), s: b.getSize(new T.Vector3()), y: b.min.y } }).catch(e => { files.delete(f); throw e })); return files.get(f) };
+const M = (c, o = {}) => stare.real ? mat(c, o) : new T.MeshLambertMaterial({ color: c, ...o });
 const add = (g, geo, mat, s, p, r) => { const m = new T.Mesh(geo, mat); m.scale.set(...s); m.position.set(...p); if (r) m.rotation.set(...r); g.add(m); return m };
 // Simple shapes; w,h,d are real sizes, y = 0 is the base, back towards -z. Returns the glowing material, if any.
 const DRAW = {
@@ -25,18 +26,23 @@ const DRAW = {
   senzor_jos(g, w, h, d, c) { add(g, cyl, M(c || '#dfe8ee'), [w, h, d], [0, h / 2, 0]) }, fum(g, w, h, d, c) { add(g, cyl, M(c || '#f3eee8'), [w, h, d], [0, h / 2, 0]) },
   camera(g, w, h, d, c) { add(g, box, M(c || '#f3eee8'), [w, h, d], [0, h / 2, 0]); add(g, cyl, M('#1b181d'), [w * .7, .02, w * .7], [0, h / 2, d / 2], [Math.PI / 2, 0, 0]) },
   auto(g, w, h, d, c) { const m = M(c || '#5f6b78'), k = M('#1f1d22'); add(g, box, m, [w, h * .42, d], [0, h * .4, 0]); add(g, box, k, [w * .86, h * .36, d * .55], [0, h * .78, -d * .06]); add(g, box, m, [w * .84, h * .05, d * .45], [0, h * .97, -d * .06]); for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, cyl, k, [.7, .24, .7], [x * w * .45, .35, z * d * .31], [0, 0, Math.PI / 2]); add(g, box, M('#fff4e0'), [w * .8, .1, .02], [0, h * .48, d / 2]) },
+  pompa(g, w, h, d, c) { const l = M('#5b6b7a'); add(g, cyl, M(c || '#2f6fae'), [h * .7, w * .6, h * .7], [w * .08, h * .5, 0], [0, 0, Math.PI / 2]); add(g, cyl, M('#b9bcc0'), [h * .8, w * .18, h * .8], [-w * .3, h * .5, 0], [0, 0, Math.PI / 2]); add(g, box, M('#2b2730'), [w * .8, .03, d * .6], [0, .015, 0]); add(g, box, l, [.08, .03, .08], [w * .1, h * .9, 0]); return l },
+  manometru(g, w, h, d) { add(g, cyl, M('#b9bcc0'), [w, d, w], [0, h / 2, 0], [Math.PI / 2, 0, 0]); add(g, cyl, M('#fbfaf6'), [w * .88, .004, w * .88], [0, h / 2, d / 2 + .002], [Math.PI / 2, 0, 0]); const a = new T.Group(); a.position.set(0, h / 2, d / 2 + .008); add(a, box, M('#c33322'), [w * .05, w * .4, .004], [0, w * .14, 0]); g.add(a); g.userData.ac = a },
+  robinet(g, w, h) { const b = M('#b98a4a'); add(g, cyl, b, [h * .32, w, h * .32], [0, h * .4, 0], [0, 0, Math.PI / 2]); add(g, ball, b, [h * .55, h * .5, h * .5], [0, h * .4, 0]); const a = new T.Group(); a.position.y = h * .86; add(a, box, M('#c33322'), [w * .85, .03, .04], [w * .28, 0, 0]); g.add(a); g.userData.mn = a },
+  dedurizator(g, w, h, d, c) { add(g, box, M(c || '#eceae5'), [w, h * .75, d], [0, h * .375, 0]); add(g, box, M('#2f4458'), [w * .9, h * .25, d * .9], [0, h * .87, 0]) },
   covor(g, w, h, d, c) { add(g, box, M(c || '#8a5a52'), [w, h, d], [0, h / 2, 0]) }, cutie(g, w, h, d, c) { add(g, box, M(c || '#b79f88'), [w, h, d], [0, h / 2, 0]) },
   scara(g, w, h, d, c) { const m = M(c || '#a98767'), n = 14; for (let i = 0; i < n; i++) add(g, box, m, [w, h * (i + 1) / n, d / n], [0, h * (i + 1) / n / 2, d / 2 - (i + .5) * d / n]) },
 };
 // Returns a group at once; file models fill it when loaded. ready() is called after that. g.userData.lum = glowing material
+const umbre = g => g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true } });
 export function piesa(k, s, color, ready) {
-  const def = MOBILA[k] || TIP[k], g = new T.Group(); if (!def || !s[1]) return g; const [w, h, d] = s;
-  if (!def[2]) { g.userData.lum = DRAW[k]?.(g, w, h, d, color) || null; return g }
-  load(def[2]).then(({ o, c, s: b, y }) => {
+  const def = MOBILA[k] || TIP[k], g = new T.Group(); if (!def || !s[1]) return g; const [w, h, d] = s, R = stare.real && PR, file = R ? PR.FISIER[k]?.[0] : def[2];
+  if (!file) { g.userData.lum = ((R && PR.REAL[k]) || DRAW[k] || DRAW.cutie)(g, w, h, d, color) || null; if (R) umbre(g); return g }
+  load(file).then(({ o, c, s: b, y }) => {
     if (g.userData.dead) return; const m = o.clone(true), own = new Map(); let big = null, most = 0;
-    m.traverse(q => { if (!q.isMesh) return; q.material = own.get(q.material) || (() => { const z = M(q.material.color, { map: q.material.map || null }); own.set(q.material, z); z.userData.nume = q.material.name; return z })(); const n = q.geometry.index?.count || q.geometry.attributes.position.count, t = (q.material.userData.n = (q.material.userData.n || 0) + n); if (t > most) { most = t; big = q.material } });
-    if (color && big) big.color.set(color); const f = new T.Group(); m.position.set(m.position.x - c.x, m.position.y - y, m.position.z - c.z); f.add(m); f.scale.set(w / (b.x || 1), h / (b.y || 1), d / (b.z || 1)); /* files face away from us */ const r = def[4]?.r ?? 180; f.rotation.y = r * Math.PI / 180; if (Math.abs(r) === 90) f.scale.set(d / (b.x || 1), h / (b.y || 1), w / (b.z || 1)); g.add(f);
+    m.traverse(q => { if (!q.isMesh) return; q.material = own.get(q.material) || (() => { let z; if (R) { z = q.material.clone(); z.userData = {}; clip(z) } else z = M(q.material.color, { map: q.material.map || null }); own.set(q.material, z); z.userData.nume = q.material.name; return z })(); const n = q.geometry.index?.count || q.geometry.attributes.position.count, t = (q.material.userData.n = (q.material.userData.n || 0) + n); if (t > most) { most = t; big = q.material } });
+    if (color && big) big.color.set(color); const f = new T.Group(); m.position.set(m.position.x - c.x, m.position.y - y, m.position.z - c.z); f.add(m); const r = R ? PR.FISIER[k][1] ?? 0 : def[4]?.r ?? 180; /* the small models face away from us, the scanned ones towards us */ f.rotation.y = r * Math.PI / 180; if (Math.abs(r) === 90) f.scale.set(d / (b.x || 1), h / (b.y || 1), w / (b.z || 1)); else f.scale.set(w / (b.x || 1), h / (b.y || 1), d / (b.z || 1)); g.add(f); if (R) umbre(g);
     if (TIP[k]) { let l = null; m.traverse(q => { if (q.isMesh && /lamp|light|glass|screen|white/i.test(q.material.userData.nume || '')) l = q.material }); g.userData.lum = l } ready?.(g)
   }).catch(() => { DRAW.cutie(g, w, h, d, color); ready?.(g) }); return g
 }
-export function free(g) { g.userData.dead = true; g.traverse(o => { if (o.isMesh) { if (!shared.has(o.geometry) && !o.userData.keep) { /* geometry of file models stays cached */ } o.material.dispose?.() } }) }
+export function free(g) { g.userData.dead = true; g.traverse(o => { if (o.isMesh) o.material.dispose?.() }) } // shapes and files stay cached for the next draw
