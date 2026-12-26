@@ -58,6 +58,8 @@ export function ceFace(d, cap, flows, cx) {
     else if (f.trigger && potriveste(f.trigger, d, cap)) out.push({ id: f.id, name: f.name, enabled: f.enabled !== false, pasi: (f.actions || []).map(a => ({ t: scrieCard(a, cx), cond: !!f.conditions?.length || a.group === 'else' })) })
   } return out
 }
+// Devices the flows of this button switch both on and off: good witnesses that a press worked
+export const comandate = (d, cap, flows) => { flows = [...flows]; const F = new Set(ceFace(d, cap, flows, {}).map(f => f.id)), on = new Set(), off = new Set(); for (const f of flows) if (F.has(f.id)) for (const c of f.cards ? Object.values(f.cards).filter(c => c.type === 'action') : f.actions || []) { const p = (c.id || '').split(':'); if (p[1] !== 'device' || p[2] === d.id) continue; if (/^(on|toggle)$/.test(p[3])) on.add(p[2]); if (/^(off|toggle)$/.test(p[3])) off.add(p[2]) } return [...on].filter(i => off.has(i)) };
 const arg = v => v == null ? '' : typeof v === 'object' ? String(v.name ?? v.id ?? '') : typeof v === 'boolean' ? (v ? 'da' : 'nu') : curat(v);
 export function scrieCard(c, cx) { // one card in words; cards = Map of card id -> Homey's own title, when it could be read
   const id = c.id || '', a = c.args || {}, p = id.split(':'), k = p.slice(3).join(':'), D = p[1] === 'device' ? cx.dev?.get(p[2]) : null, nd = D ? (cx.nume?.(D) || D.name) : p[1] === 'device' ? 'un dispozitiv care nu mai există' : '';
