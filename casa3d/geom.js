@@ -1,4 +1,5 @@
 // Plan geometry in metres, seen from above (x right, z down). Pure functions, no DOM, no three.js.
+import { MIC, TREC } from './ziduri.js';
 export const cl = (v, a, b) => Math.max(a, Math.min(b, v)), snap = (v, s = .1) => +(Math.round(v / s) * s).toFixed(3);
 export const poly = c => c.poly || [[c.r[0], c.r[1]], [c.r[0] + c.r[2], c.r[1]], [c.r[0] + c.r[2], c.r[1] + c.r[3]], [c.r[0], c.r[1] + c.r[3]]];
 export const area = p => p.reduce((s, [x, z], i) => { const [a, b] = p[(i + 1) % p.length]; return s + x * b - a * z }, 0) / 2;
@@ -35,9 +36,9 @@ export function walls(rooms, h0 = 2.5, alese) {
   }
   for (const K of nrk.values()) K.sort((a, b) => a - b);
   for (const [l, L] of S) { let cur = null; for (const { a, b, t, h, k0, off, poz, neg } of L) {
-    const i = nrk.get(k0).indexOf(off), key = i ? `${k0}#${i}` : k0, p = alese?.[key], fel = p?.fel || '', H = fel === 'jos' ? Math.min(h, p.h || 1) : h, x = { a, b, key, poz, neg }; // the rooms on its +n and -n sides
+    const i = nrk.get(k0).indexOf(off), key = i ? `${k0}#${i}` : k0, p = alese?.[key], fel = p?.fel || '', H = MIC.has(fel) ? Math.min(h, p.h || 1) : h, gr = p?.gr || 0, sem = fel ? `${p.h || ''}|${p.cul || ''}` : '', x = { a, b, key, poz, neg }; // the rooms on its +n and -n sides
    
-    if (cur && cur.t === t && cur.h === H && cur.fel === fel && cur.b === a) { cur.b = b; const u = cur.parti.at(-1); u.key === key ? u.b = b : cur.parti.push(x) } else out.push(cur = { ...l, a, b, t, h: H, fel, parti: [x] })
+    if (cur && cur.t === t && cur.h === H && cur.fel === fel && cur.gr === gr && cur.sem === sem && cur.b === a) { cur.b = b; const u = cur.parti.at(-1); u.key === key ? u.b = b : cur.parti.push(x) } else out.push(cur = { ...l, a, b, t, h: H, fel, gr, sem, hp: p?.h || 1, cul: p?.cul, parti: [x] })
   } }
   return out
 }
@@ -108,7 +109,7 @@ export function gol(p, q) {
   if (r.length < 3 || Math.abs(area(r)) < .2) return null; const c = r.reduce((s, v) => [s[0] + v[0] / r.length, s[1] + v[1] / r.length], [0, 0]); return r.map(([x, z]) => { const d = Math.hypot(x - c[0], z - c[1]) || 1, k = Math.max(.5, 1 - .09 / d); return [c[0] + (x - c[0]) * k, c[1] + (z - c[1]) * k] })
 }
 // Rooms that light and air reach from this one, because no wall stands between them.
-export const deschise = W => { const M = {}; for (const w of W) if (w.fel === 'fara' && w.t === 0) for (const p of w.parti) { const c = p.key.split('|')[0].split('+'); for (const a of c) for (const b of c) if (a !== b) (M[a] ??= new Set).add(b) } return M };
+export const deschise = W => { const M = {}; for (const w of W) if (TREC.has(w.fel) && w.t === 0) for (const p of w.parti) { const c = p.key.split('|')[0].split('+'); for (const a of c) for (const b of c) if (a !== b) (M[a] ??= new Set).add(b) } return M };
 
 // How much of a wall stands behind other walls, seen from the camera: 0 = first in line, 1 = one wall before it, 1.4 = one before most of it, two before the rest.
 export function rand(W, w, cx, cz) {
@@ -116,3 +117,34 @@ export function rand(W, w, cx, cz) {
 }
 // Where the line from a point to the camera meets a wall: 0..1 along the line, or -1. dmin = ignore a wall closer than this to the point.
 export function taieZid(w, x, z, cx, cz, dmin = .12) { const a = x * w.nx + z * w.nz - w.off, b = cx * w.nx + cz * w.nz - w.off; if (a > 0 === b > 0 || Math.abs(a) < dmin) return -1; const t = a / (a - b), s = (x + (cx - x) * t) * w.ux + (z + (cz - z) * t) * w.uz; return s > w.a && s < w.b ? t : -1 }
+
+// ---- one big outline cut into zones, and zones joined back
+const rot3 = v => [+v[0].toFixed(3), +v[1].toFixed(3)], curat0 = q => { q = q.filter((v, i) => { const w = q[(i + 1) % q.length]; return Math.hypot(v[0] - w[0], v[1] - w[1]) > .005 }); return q.filter((v, i) => { const u = q[(i + q.length - 1) % q.length], w = q[(i + 1) % q.length]; return Math.abs((v[0] - u[0]) * (w[1] - v[1]) - (v[1] - u[1]) * (w[0] - v[0])) > 1e-4 }) };
+export const curat = curat0, margine = (p, x, z) => { let r = null; p.forEach((A, i) => { const s = segDist([x, z], A, p[(i + 1) % p.length]); if (!r || s.d < r.d) r = { ...s, i } }); return r };
+// Cut along a line with any number of corners; both ends lie on the outline. -> two outlines or null
+export function taieDrum(p, D) {
+  if (D.length < 2) return null; const n = p.length, a = margine(p, ...D[0]), b = margine(p, ...D.at(-1)); if (a.d > .05 || b.d > .05) return null; const L = [[a.x, a.z], ...D.slice(1, -1), [b.x, b.z]];
+  for (let k = 1; k < L.length; k++) { const [A, B] = [L[k - 1], L[k]], l = Math.hypot(B[0] - A[0], B[1] - A[1]), m = Math.max(4, Math.ceil(l / .05)); for (let i = 1; i < m; i++) { const q = [A[0] + (B[0] - A[0]) * i / m, A[1] + (B[1] - A[1]) * i / m]; if (!inside(p, ...q)) return null } }
+  const mers = (u, v) => { const o = [], plin = u.i === v.i && v.t < u.t; if (u.i === v.i && !plin) return o; for (let i = u.i + 1; i <= u.i + n; i++) { o.push(p[i % n]); if ((i % n) === v.i) break } return o }; // the corners met going forward from u to v
+  const o = [curat([...L, ...mers(b, a)].map(rot3)), curat([...[...L].reverse(), ...mers(a, b)].map(rot3))]; return o.every(q => q.length > 2 && Math.abs(area(q)) > .15) ? o : null
+}
+// A rectangle taken out of an outline -> { zona, rest: [...] } | 'insula' when it touches no wall | null
+export function taieDrept(p, [x, z, w, d]) {
+  const R = [[x, z], [x + w, z], [x + w, z + d], [x, z + d]], bucati = []; R.forEach((A, k) => { // each side, broken where it meets the outline
+    const B = R[(k + 1) % 4], T = [0, 1]; p.forEach((P, i) => { const Q = p[(i + 1) % p.length], ax = B[0] - A[0], az = B[1] - A[1], bx = Q[0] - P[0], bz = Q[1] - P[1], det = ax * bz - az * bx; if (Math.abs(det) > 1e-9) { const t = ((P[0] - A[0]) * bz - (P[1] - A[1]) * bx) / det, s = ((P[0] - A[0]) * az - (P[1] - A[1]) * ax) / det; if (t > 0 && t < 1 && s >= -1e-6 && s <= 1 + 1e-6) T.push(t) } for (const V of [P]) { const s = segDist(V, A, B); if (s.d < .004) T.push(s.t) } });
+    T.sort((a, b) => a - b); for (let i = 1; i < T.length; i++) { if (T[i] - T[i - 1] < 1e-4) continue; const q = t => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], m = q((T[i] + T[i - 1]) / 2); bucati.push({ a: q(T[i - 1]), b: q(T[i]), in: inside(p, ...m) && margine(p, ...m).d > .01 }) }
+  });
+  if (!bucati.some(b => b.in)) return null; if (bucati.every(b => b.in)) return 'insula'; const s = bucati.findIndex(b => !b.in), L = [...bucati.slice(s), ...bucati.slice(0, s)], D = []; let cur = null; for (const b of L) { if (!b.in) { cur = null; continue } if (!cur) D.push(cur = [b.a]); cur.push(b.b) }
+  let piese = [p]; for (const d of D) { const m = [(d[0][0] + d[1][0]) / 2, (d[0][1] + d[1][1]) / 2], k = piese.findIndex(q => inside(q, ...m)); if (k < 0) return null; const t = taieDrum(piese[k], d); if (!t) return null; piese.splice(k, 1, ...t) }
+  const inR = q => { const [a, b] = middle({ r: box(q), poly: q }); return a > x && a < x + w && b > z && b < z + d }, zona = piese.filter(inR); return zona.length === 1 ? { zona: zona[0], rest: piese.filter(q => q !== zona[0]) } : null
+}
+// Two outlines that share a wall -> one outline, or null when they only touch or would close a hole
+export function unire(p, q, tol = .06) {
+  const poz = v => (area(v) < 0 ? [...v].reverse() : v).map(rot3); p = poz(p); q = poz(q).map(v => { const c = p.find(u => Math.hypot(u[0] - v[0], u[1] - v[1]) < tol); if (c) return [...c]; const m = margine(p, ...v); return m.d < tol ? [m.x, m.z] : v });
+  const E = []; for (const [A, B] of [[p, q], [q, p]]) A.forEach((a, i) => { const b = A[(i + 1) % A.length], V = B.map(v => ({ v, s: segDist(v, a, b) })).filter(o => o.s.d < .012 && o.s.t > 1e-4 && o.s.t < 1 - 1e-4).sort((m, n) => m.s.t - n.s.t).map(o => o.v); let u = a; for (const v of [...V, b]) { if (Math.hypot(v[0] - u[0], v[1] - u[1]) > .004) E.push([u, v]); u = v } });
+  const ac = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .015, R = E.filter((e, i) => !E.some((f, j) => i !== j && ac(e[0], f[1]) && ac(e[1], f[0]))); if (R.length === E.length || !R.length) return null;
+  const o = [R.shift()]; while (R.length) { const k = R.findIndex(e => ac(e[0], o.at(-1)[1])); if (k < 0) return null; o.push(R.splice(k, 1)[0]); if (ac(o.at(-1)[1], o[0][0])) break } if (R.length || !ac(o.at(-1)[1], o[0][0])) return null; return curat(o.map(e => rot3(e[0])))
+}
+export function unireToate(L) { let [p, ...R] = L; while (R.length) { const k = R.findIndex(q => unire(p, q)); if (k < 0) return null; p = unire(p, R.splice(k, 1)[0]) } return p }
+// Free distance from a box to the walls around it: [left, right, up, down] in metres, null where nothing stands
+export function distante(p, x, z, hw, hd) { const r = [null, null, null, null]; p.forEach((A, i) => { const B = p[(i + 1) % p.length]; for (const k of [0, 1]) { const c = [x, z][1 - k], a = A[1 - k], b = B[1 - k]; if (a <= c === b <= c) continue; const v = A[k] + (B[k] - A[k]) * (c - a) / (b - a) - [x, z][k], j = k * 2 + (v > 0 ? 1 : 0), g = Math.abs(v) - [hw, hd][k]; if (r[j] === null || g < r[j]) r[j] = +g.toFixed(3) } }); return r }

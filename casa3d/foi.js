@@ -1,0 +1,12 @@
+// Sheets with choices about the picture: effects, and the view to come back to on each floor. Only words; the clicks are handled in app.js.
+import { STILURI, PALETE, IMPLICIT } from './stiluri.js';
+const X = '<button class="x" data-x aria-label="Închide">✕</button>';
+export const alegeri = ui => ({ ...IMPLICIT, ...(ui.efecte || {}) });
+export function foaieEfecte({ esc, ui, sim }) {
+  const o = alegeri(ui), sel = (id, l, L, v) => `<label for="x_${id}">${l}</label><select id="x_${id}">${L.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  return `${X}<h2>Efecte</h2><p><button data-fxs aria-pressed="${!!sim}">${sim ? 'Oprește proba' : 'Arată-le acum, de probă'}</button> <button data-fxm>Amestecă</button> <button data-fx0>Alegerea inițială</button></p>${sim ? '<p class="spus" role="status">Probă: încălzirea, aerul, ușa deschisă și eroarea de pe hartă sunt simulate. Se opresc când închizi fereastra.</p>' : ''}${Object.entries(STILURI).map(([k, [n, S]]) => sel(k, n, Object.entries(S).map(([i, [t]]) => [i, t]), o[k]) + `<p class="m">${esc(S[o[k]]?.[1] || '')}</p>`).join('')}${sel('paleta', 'Culorile efectelor', Object.entries(PALETE).map(([k, [n]]) => [k, n]), o.paleta)}<label for="x_putere">Cât de puternice sunt: <output>${Math.round(o.putere * 100)}%</output></label><input id="x_putere" type="range" min="20" max="150" step="5" value="${Math.round(o.putere * 100)}">`
+}
+export const amesteca = () => Object.fromEntries(Object.entries(STILURI).map(([k, [, S]]) => { const L = Object.keys(S).filter(i => !['mic', 'fara', 'contur'].includes(i)); return [k, L[Math.random() * L.length | 0]] }));
+export function foaieVedere({ esc, nume, vederi, et, vedere }) {
+  const v = vederi[et], are = [v?.l && 'ecran lat', v?.p && 'telefon în picioare'].filter(Boolean); return `${X}<h2>Vederea de pornire: ${esc(nume)}</h2>${vedere === '3d' ? `<p>Rotește, mută și mărește casa până îți place, apoi salvează. De fiecare dată când alegi „${esc(nume)}”, imaginea vine în poziția asta.</p><p><button data-vs class="pri">Salvează ce văd acum</button>${v ? ' <button data-v0>Revino la vederea inițială</button>' : ''}</p>` : '<p>Vederea se alege în modul 3D. Apasă butonul din stânga jos până scrie „3D”.</p>'}<p class="m">${are.length ? `Salvată pentru: ${are.join(' și ')}. ` : 'Acum se folosește vederea inițială. '}Ecranul lat și telefonul ținut în picioare își țin fiecare poziția lui, pentru că încape altceva în imagine.</p>`
+}

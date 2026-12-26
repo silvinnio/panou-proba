@@ -75,11 +75,12 @@ export function sursaClima(plan, id, are) { for (const e of plan.etaje) { const 
 // Which thermostat heats a room: the one chosen for it (c.termo), its own, else the one its floor shares. are(id) = that room has a thermostat
 export function sursaTermo(plan, id, are) { for (const e of plan.etaje) { const c = e.camere.find(c => c.id === id); if (!c) continue; if (c.termo === 'fara') return null; if (c.termo && are(c.termo)) return c.termo; if (are(id)) return id; if (c.clima && c.clima !== 'fara' && are(c.clima)) return c.clima; return e.clima && are(e.clima) ? e.clima : null } return are(id) ? id : null }
 
-// ---- a plan file that only adds to the user's own plan: j.adauga = { etaje: [id], camere: [{ id, veche, ...changes }], clima: { floor: room } }
+// ---- a plan file that only adds to the user's own plan: j.adauga = { etaje: [id], camere: [{ id, veche, ...changes }], clima: { floor: room }, mobila: { floor: [pieces] } }
 export function imbina(plan, loc, cfg, j) {
   const P = structuredClone(plan), L = { ...loc }, A = j.adauga, ids = new Set();
   for (const id of A.etaje || []) { const n = structuredClone(j.plan.etaje.find(e => e.id === id)); if (!n) continue; const i = P.etaje.findIndex(e => e.id === id), old = P.etaje[i]; if (old) { n.nume = old.nume; for (const c of old.camere) { const k = n.camere.find(x => x.id === c.id); if (k && c.numeFix) { k.nume = c.nume; k.numeFix = true } } P.etaje[i] = n } else { const at = P.etaje.findIndex(e => e.y > n.y); P.etaje.splice(at < 0 ? P.etaje.length : at, 0, n) } const has = new Set(n.camere.map(c => c.id)); if (old) for (const c of old.camere) if (!has.has(c.id)) for (const k in L) if (L[k]?.[0] === c.id) delete L[k]; n.camere.forEach(c => ids.add(c.id)) }
   const R = [...P.etaje.flatMap(e => e.camere), ...(P.exterior || [])]; for (const { id, veche, ...o } of A.camere || []) { const c = R.find(c => c.id === id); if (c && (!veche || c.nume === veche)) Object.assign(c, o) }
+  for (const [e, l] of Object.entries(A.mobila || {})) { const f = P.etaje.find(x => x.id === e); if (f) for (const m of l) if (!(f.mobila ??= []).some(x => x.id === m.id)) f.mobila.push(structuredClone(m)) }
   for (const [e, c] of Object.entries(A.clima || {})) { const f = P.etaje.find(x => x.id === e); if (f && !f.clima && R.some(x => x.id === c)) f.clima = c }
   for (const [k, l] of Object.entries(j.loc || {})) if (l && ids.has(l[0])) { if (!(k in L) || L[k] && ids.has(L[k][0])) L[k] = l } /* what the user moved elsewhere or took off the map stays so */ else if (l === 0 && !(k in L)) L[k] = 0;
   return { plan: checkPlan(P), loc: L, cfg: { ...(j.cfg || {}), ...cfg } }

@@ -1,4 +1,5 @@
 // Furniture, stairs and garden pieces built from measures. Pure: size and options in, a list of simple solids out; piese.js and piese_real.js draw them.
+import { FEL } from './ziduri.js';
 // Solid: { f: 'b' box | 'c' cylinder | 's' ball | 'k' cone, m: material role, s: [w, h, d], p: [x, base y, z], r: rounding, rot }. Metres, base at y = 0, back towards -z.
 // Option: [label, default, min, max] in cm | [label, default, min, max, ''] a plain number | [label, default, { value: text }] a choice | [label, true|false]
 const cm = (p, k, d) => (p?.[k] ?? d) / 100, B = (m, s, p, r = .01, rot) => ({ f: 'b', m, s, p, r, rot }), C = (m, r, h, p, rot, r2) => ({ f: 'c', m, s: [r, h, r2 ?? r], p, rot }), S = (m, s, p) => ({ f: 's', m, s, p }), K = (m, r, h, p) => ({ f: 'k', m, s: [r, h, r], p });
@@ -74,6 +75,7 @@ const stalp = s => ({ o: [C('negru', .05, .06, [0, 0, 0]), C('negru', .025, s[1]
 export const FORME = { coltar_m: coltar, pat_m: patm, dulap_m: dulapm, masa_m: masam, buc_m: bucm, scara_m: scara, perete_m: perete, gard, poarta, copac, gard_viu: gardviu, piscina, casuta, copertina, umbrela, sezlong, gratar, leagan, stalp, strat, roata };
 const LS = { fara: 'Fără', st: 'Pe stânga', dr: 'Pe dreapta' };
 export const PAR = {
+  perete_m: { fel: ['Felul', '', Object.fromEntries(Object.entries(FEL).filter(([k]) => !['fara', 'jos'].includes(k)))], h1: ['Partea de jos, la „cu sticlă deasupra”', 100, 10, 250], mt: ['Finisajul părții zidite', '', { '': 'Simplu', vopsea: 'Vopsea', tencuiala: 'Tencuială decorativă', caramida: 'Cărămidă aparentă', caramida_v: 'Cărămidă vopsită', piatra: 'Piatră naturală', lambriu: 'Lambriu de lemn', faianta: 'Faianță', beton: 'Beton aparent', tapet: 'Tapet cu dungi' }] },
   coltar_m: { st: ['Latura stângă (0 = fără)', 200, 0, 600], dr: ['Latura dreaptă (0 = fără)', 0, 0, 600], ad: ['Adâncimea', 95, 60, 160], sez: ['Înălțimea șezutului', 44, 25, 60], sp: ['Grosimea spătarului', 22, 8, 40], br: ['Lățimea brațelor (0 = fără)', 18, 0, 40], sl: ['Șezlong, latura fără spătar', '', { '': 'Fără', st: 'Stânga', dr: 'Dreapta' }], per: ['Perne decorative', 2, 0, 8, ''] },
   pat_m: { cad: ['Înălțimea cadrului', 28, 5, 60], sal: ['Grosimea saltelei', 22, 8, 40], gt: ['Grosimea tăbliei', 8, 2, 40], lat: ['Cadru mai lat decât salteaua', 3, 0, 40], per: ['Perne', 2, 0, 4, ''], lad: ['Cu ladă, plin până la podea', false], tl: ['Tăblie mai lată decât patul', false] },
   dulap_m: { tip: ['Uși', 'bat', { bat: 'Batante', glis: 'Glisante', fara: 'Fără uși, cu rafturi' }], usi: ['Câte uși sau coloane', 3, 1, 10, ''], raft: ['Rafturi', 5, 0, 12, ''], sert: ['Rânduri de sertare jos', 0, 0, 6, ''], pic: ['Înălțimea soclului', 6, 0, 30], og: ['O ușă cu oglindă', false] },

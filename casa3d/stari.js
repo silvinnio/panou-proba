@@ -47,6 +47,8 @@ export function parte(key, d, ctx) {
   if (t === 'f') { const f = ctx.flow?.get(id); return f ? { id: key, nume: f.name, val: f.enabled === false ? 'Dezactivat' : 'Flow', st: 'info', forma: 'comutator', flow: id } : null }
   if (t === 't') return { id: key, nume: 'Notă', val: id, st: 'info', forma: 'placa' };
   if (t === 'm') { const x = ctx.mesaj?.(id); return { id: key, nume: `Mesaj: ${id}`, val: x ? x.text : 'Niciun mesaj', st: 'info', forma: 'placa' } }
+  if (key === 'x:ultim') { const x = ctx.ultim?.(d); return { id: key, nume: 'Ultima notificare', val: x ? `${x.text.length > 74 ? x.text.slice(0, 72).trimEnd() + '…' : x.text} (${ctx.cand?.(x.t) || ''})` : 'Nicio notificare găsită', st: 'info', forma: 'placa', lung: 1 } }
+  if (key === 'x:er') { const x = ctx.eroare?.(d); return { id: key, nume: 'Eroare', val: x || 'Nicio eroare', st: x ? 'alarma' : 'off', forma: 'alarma' } }
   const m = esteCentrala(d) ? ctx.centrala?.(d) || centrala(d, D.values(), ctx.vars) : null, X = {
     acm: () => m && { nume: 'Apă caldă', val: !m.stie ? 'Fără semnal în Homey' : m.acm ? 'Curge acum' : 'Nu se cere', st: m.acm ? 'on' : 'off', forma: 'apa' },
     cald: () => m && { nume: 'Încălzire', val: m.mod === 'caldura' ? `Pentru ${m.cer.map(x => ctx.camera?.(x.room) || x.name).join(', ')}` : m.mod === 'apa' && m.cer.length ? 'Așteaptă, are prioritate apa caldă' : m.cer.length ? 'Cerută, centrala nu merge încă' : 'Nu se cere', st: m.mod === 'caldura' ? 'on' : 'off', forma: 'calorifer' },
@@ -65,4 +67,15 @@ export function partiAuto(d) { // sensible parts, when the user chose none
   if (esteCentrala(d)) return ['x:arz', 'x:acm', 'x:cald', 'x:alarma', 'c:measure_power', 'c:meter_power']; if (d.kind === 'masina') return ['x:bat', 'x:inc', 'x:comb', 'x:usi', 'x:roti', 'x:km'];
   const K = Object.keys(d.caps).filter(k => !ascuns(k) && d.caps[k] != null && k in N), P = k => /^climate_(rezumat|ventilator|motiv|aerisire|prezenta_stare|program)/.test(k) ? 0 : /^(measure|target|alarm_(?!tamper|battery))/.test(k) ? 1 : 2; return K.sort((a, b) => P(a) - P(b)).slice(0, 7).map(k => 'c:' + k)
 }
-export const parti = (d, alese, ctx) => (alese?.length ? alese : partiAuto(d)).map(k => parte(k, d, ctx)).filter(Boolean);
+// px = what the user wants of each part: { ic: own icon, rol: info | buton | alarma | mesaj, cond: da | nu | peste | sub, prag, flow }
+export function rol(q, p, ctx) {
+  if (!p) return q; const r = { ...q }; if (p.ic) r.ic = p.ic; if (p.nume) r.nume = p.nume; if (p.rol === 'info') { r.fix = 1; if (r.st === 'alarma') r.st = 'info' } if (p.rol === 'buton') { r.buton = 1; if (p.flow) r.flow = p.flow }
+  if (p.rol === 'alarma') { const n = parseFloat(String(q.val).replace(/\.(?=\d{3})/g, '').replace(',', '.')), da = q.st === 'on' || q.st === 'alarma' || /^(da|pornit|activ)/i.test(q.val), on = p.cond === 'peste' ? n > p.prag : p.cond === 'sub' ? n < p.prag : p.cond === 'nu' ? q.val !== 'fără date' && !da : da; r.st = on ? 'alarma' : 'off'; r.suna = on; r.fix = 1; if (q.forma === 'placa') r.forma = 'alarma' }
+  if (p.rol === 'mesaj') { const x = ctx.mesaj?.(p.cuv || q.nume); r.val = x ? `${x.text.slice(0, 72)} (${ctx.cand?.(x.t) || ''})` : 'Nicio notificare'; r.fix = 1; r.lung = 1; r.st = 'info' } return r
+}
+export const parti = (d, alese, ctx, px) => (alese?.length ? alese : partiAuto(d)).map(k => { const q = parte(k, d, ctx); return q && rol(q, px?.[k], ctx) }).filter(Boolean);
+// Is the car at home? From a variable or a value chosen by the user, or from one with a telling name. undefined = nobody says.
+export function acasa(d, prez, ctx) {
+  if (d.kind !== 'masina' || prez === 'mereu') return undefined; let v; if (prez) { const [t, i] = [prez[0], prez.slice(2)], [id, k] = i.split('~'); v = t === 'v' ? ctx.vars?.get(i)?.value : ctx.dev.get(id)?.caps[k]; if (v === undefined) return null } else { const x = [...ctx.vars?.values?.() || []].find(v => { const n = norm(v.name); return /\b(bmw|x5|masina)\b/.test(n) && /\b(acasa|garaj)\b/.test(n) }); if (!x) return undefined; v = x.value }
+  if (typeof v === 'boolean') return v; const s = norm(v); return !s || /necunoscut|unknown/.test(s) ? null : /^(da|true|1)$|acasa|garaj|home/.test(s) && !/^nu\b|plecat/.test(s) ? true : /^(nu|false|0)\b|plecat|away/.test(s) ? false : null
+}
