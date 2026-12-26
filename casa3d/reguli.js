@@ -111,6 +111,15 @@ export function kindOf(d) {
   return null; // timers, routers, virtual devices: on the map only if the user picks them (kind 'altul')
 }
 
+// A button (not a switch) of a device, usually the start of a flow. The fixed prohibitions hold for it too, also by the name of the button.
+const NUB = /\b(alarm|sirena|intrerupator general|siguranta generala|test|selftest|reset|restart|identify|identifica|migrate|sync|syncTime)\b/;
+const SERV = /reset|migrate|selftest|identify|restart|synctime|sync_time|calibr|remove|delete|sterge|alarm_button|controls$/i;
+export function poateApasa(d, k) {
+  if (!d || !(k in d.caps) || !/(^|[._])button|^button/.test(k) || d.set?.[k] === false || SERV.test(k)) return false; const n = `${norm(d.name)} ${norm(d.titlu?.[k])}`;
+  return d.available !== false && d.nu?.includes('buton') !== true && d.pol !== 'citire' && !BLOCK.includes(d.class) && !BLOCK.includes(d.realClass) && !DENY.test(n) && !NUB.test(n) && !(d.kind === 'poarta' || d.class === 'garagedoor') && !['yala', 'tehnic', 'avarie'].includes(d.kind)
+}
+export const intreabaMereu = (d, k) => /\bapa\b/.test(norm(d.titlu?.[k])) || ASK.test(`${norm(d.name)} ${norm(d.titlu?.[k])}`) || d.kind === 'poarta';
+
 // Which room does a device belong to? Zone first; generic zones fall back to words in the device name.
 export function roomOf(dev, zones, rooms) {
   const byZone = new Map(), byId = new Map(); rooms.forEach(r => { if (r.zona) byId.set(r.zona, r); else (r.zone || [r.nume]).forEach(z => byZone.set(norm(z), r)) });

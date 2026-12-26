@@ -1,5 +1,5 @@
 // Search in every long choice: a picker over long selects, and a filter box over long lists of ticks. Self-contained, used by the app and the editor.
-const PRAG = 8, simplu = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), BIFE = ['data-ak', 'data-q', 'data-fn', 'data-c', 'data-ex'], Q = {};
+const PRAG = 8, simplu = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), BIFE = ['data-ak', 'data-q', 'data-fn', 'data-c', 'data-ex', 'data-ck', 'data-cs', 'data-cf2'], Q = {};
 const potrivit = (text, q) => simplu(q).split(/\s+/).every(w => simplu(text).includes(w));
 const css = document.createElement('style');
 css.textContent = '#cauta{position:fixed;inset:0;z-index:60;background:#0009;display:flex;align-items:flex-start;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px 12px}#cauta>div{background:var(--pan,#29252c);color:var(--ink,inherit);border:1px solid #8886;border-radius:16px;width:min(460px,100%);max-height:min(78vh,640px);display:flex;flex-direction:column;overflow:hidden}#cauta header{display:flex;gap:8px;padding:10px}#cauta input{flex:1;min-width:0;font:inherit;padding:10px 12px;border-radius:10px}#cauta ul{list-style:none;margin:0;padding:0 10px 10px;overflow:auto}#cauta li>button{width:100%;text-align:left;margin:2px 0}#cauta li>button[aria-selected=true]{outline:2px solid var(--at,#ffc56b)}#cauta li.g{opacity:.7;padding:8px 2px 2px;font-size:.9em}.caut{display:block;width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border-radius:10px;margin:6px 0}';
@@ -41,10 +41,10 @@ function bife() {
     const prim = document.querySelector(`label > input[type=checkbox][${a}]`); if (!prim) continue;
     for (const p of new Set([...document.querySelectorAll(`label > input[type=checkbox][${a}]`)].map(x => x.parentElement.parentElement))) {
       if (p.querySelector(':scope > .caut') || p.querySelectorAll(':scope > label').length < PRAG) continue;
-      const i = document.createElement('input'); i.type = 'search'; i.className = 'caut'; i.placeholder = 'Caută în listă…'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Caută în listă'); i.value = Q[a] || '';
-      i.oninput = e => { e.stopPropagation(); Q[a] = i.value; filtreaza(p, i.value) }; i.onchange = e => e.stopPropagation();
-      p.insertBefore(i, p.querySelector(':scope > label')); if (i.value) filtreaza(p, i.value); if (Q.activ === a) i.focus();
-      i.onfocus = () => { Q.activ = a }; i.onblur = () => setTimeout(() => { if (i.isConnected && document.activeElement !== i) Q.activ = '' });
+      const i = document.createElement('input'); i.type = 'search'; i.className = 'caut'; i.placeholder = 'Caută în listă…'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Caută în listă'); i.value = Q[a + (p.dataset.lista || '')] || '';
+      i.oninput = e => { e.stopPropagation(); Q[a + (p.dataset.lista || '')] = i.value; filtreaza(p, i.value) }; i.onchange = e => e.stopPropagation();
+      p.insertBefore(i, p.querySelector(':scope > label')); if (i.value) filtreaza(p, i.value); if (Q.activ === a + (p.dataset.lista || '')) i.focus();
+      i.onfocus = () => { Q.activ = a + (p.dataset.lista || '') }; i.onblur = () => setTimeout(() => { if (i.isConnected && document.activeElement !== i) Q.activ = '' });
     }
   }
 }

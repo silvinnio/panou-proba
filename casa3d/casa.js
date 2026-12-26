@@ -228,7 +228,7 @@ export class Casa {
   #bounds(cs) { const b = [1e9, 1e9, -1e9, -1e9]; cs.forEach(({ r: [x, z, w, d] }) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], z + d) }); return [b[0], b[1], b[2] - b[0], b[3] - b[1]] }
   #stil(o) { // a dot at rest, a full icon when something is on; everything is full inside the chosen room
     const l = o.l || {}, k = l.ic || l.on && o.i.icA || o.i.ic || o.i.kind; o.mic = this.opt.mici !== 'normale' && !l.on && !l.alarm && !l.vezi && o.i.room !== this.sel;
-    o.k.material = o.mic ? this.#punct(l.off ? '#5d555f' : '#a2969f') : l.alarm ? this.#icon(k, ALARM, '#1b181d') : l.off ? this.#icon(k, '#241f26', '#6d666c') : l.on ? this.#icon(k, l.bg || (o.i.kind === 'lumina' ? '#ffe2b0' : '#f3eee8'), '#1b181d') : this.#icon(k, '#3a343d', '#b5abb0'); o.k.userData.s = l.alarm ? 1 : o.i.poz ? .4 : .55; if (o.t) o.vt = o.vk && !!o.scris && !this.all && !o.mic
+    o.k.material = o.mic ? this.#punct(l.off ? '#5d555f' : '#a2969f') : l.alarm ? this.#icon(k, ALARM, '#1b181d') : l.off ? this.#icon(k, '#241f26', '#6d666c') : l.on || l.fort ? this.#icon(k, l.bg || (o.i.kind === 'lumina' ? '#ffe2b0' : '#f3eee8'), '#1b181d') : this.#icon(k, '#3a343d', '#b5abb0'); o.k.userData.s = l.alarm ? 1 : o.i.poz ? .4 : .55; if (o.t) o.vt = o.vk && !!o.scris && !this.all && !o.mic
   }
   // What the climate and safety of a room are doing: badges by its name, a coloured line round the floor, air that comes in through the open door.
   #stari(id, c, r) {

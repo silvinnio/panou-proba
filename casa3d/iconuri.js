@@ -17,6 +17,10 @@ let poze = {}; const img = new Map(); export const setPoze = p => { poze = p || 
 export const bunIcon = k => typeof k === 'string' && (k in ICON || k.startsWith('em:') && k.length < 20 || k.startsWith('img:') && !!pozaDe(k));
 // Draws the icon in a 64 x 64 box; a picture that is not loaded yet calls gata when it is.
 export function deseneaza(g, k, fg, gata) {
+  if (k.includes('|')) { // a corner sign: waiting (clock) or unknown (question mark)
+    const [b, s] = k.split('|'); g.save(); g.translate(-3, -3); g.scale(.88, .88); deseneaza(g, b, fg, gata); g.restore(); g.save(); g.fillStyle = s === 'ast' ? '#ffb020' : '#5b5560'; g.beginPath(); g.arc(50, 50, 15, 0, 7); g.fill(); g.strokeStyle = g.fillStyle = s === 'ast' ? '#1b181d' : '#fff';
+    if (s === 'ast') { g.lineWidth = 3.5; g.lineCap = 'round'; g.stroke(new Path2D('M50 41v9l6 4')) } else { g.font = '700 24px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 50, 51) } g.restore(); return
+  }
   if (k.startsWith('em:')) { g.font = '40px system-ui,"Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg; g.fillText(k.slice(3), 32, 35); return }
   if (k.startsWith('img:')) { const u = pozaDe(k); if (u) { let i = img.get(k); if (!i) { i = new Image; i.src = u; img.set(k, i) } const d = () => { g.save(); g.beginPath(); g.arc(32, 32, 47, 0, 7); g.clip(); const q = 94 / Math.min(i.width || 1, i.height || 1), w = i.width * q, h = i.height * q; g.drawImage(i, 32 - w / 2, 32 - h / 2, w, h); g.restore() }; if (i.complete && i.width) d(); else i.addEventListener('load', () => { d(); gata?.() }); return } k = 'info' }
   g.strokeStyle = fg; g.lineWidth = 4.5; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D((ICON[k] || ICON.info)[1]))
