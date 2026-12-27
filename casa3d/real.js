@@ -5,18 +5,20 @@ export const stare = { real: false, ready: null, neon: false }; const tl = new T
 const T1 = (n, srgb) => { const k = n; if (!tex.has(k)) { const t = tl.load(`./real/t/${n}.webp`, () => stare.ready?.()); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; tex.set(k, t) } return tex.get(k) };
 const cu = (n, q, srgb) => { const k = n + '@' + q; if (!tex.has(k)) { const s = T1(n, srgb), t = new T.Texture(); t.source = s.source; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.colorSpace = s.colorSpace; t.repeat.set(1 / q, 1 / q); const go = () => { if (s.image) { t.needsUpdate = true; stare.ready?.() } else setTimeout(go, 60) }; go(); tex.set(k, t) } return tex.get(k) }; // same picture, other scale: one copy in memory
 // ---- lamps: up to 16, each clipped to the box of its room, so light never leaks through a wall
-export const NL = 16, U = { uLp: { value: Array.from({ length: NL }, () => new T.Vector3()) }, uLc: { value: Array.from({ length: NL }, () => new T.Vector4()) }, uLb: { value: Array.from({ length: NL }, () => new T.Vector4()) }, uLy: { value: Array.from({ length: NL }, () => new T.Vector2()) }, uInv: { value: new T.Matrix4() } };
-const GL0 = `\nuniform vec3 uLp[${NL}]; uniform vec4 uLc[${NL}]; uniform vec4 uLb[${NL}]; uniform vec2 uLy[${NL}]; uniform mat4 uInv;\n`;
+export const NL = 16, U = { uLp: { value: Array.from({ length: NL }, () => new T.Vector3()) }, uLc: { value: Array.from({ length: NL }, () => new T.Vector4()) }, uLb: { value: Array.from({ length: NL }, () => new T.Vector4()) }, uLy: { value: Array.from({ length: NL }, () => new T.Vector2()) }, uInv: { value: new T.Matrix4() }, uEx: { value: 0 } }; // uEx: 0 quick picture, 1 without the light that exact rays bring, 2 bare colours
+const GL0 = `\nuniform vec3 uLp[${NL}]; uniform vec4 uLc[${NL}]; uniform vec4 uLb[${NL}]; uniform vec2 uLy[${NL}]; uniform mat4 uInv; uniform float uEx;\n`;
 const GL1 = `
-{ vec3 wp = (uInv * vec4(-vViewPosition, 1.)).xyz; IncidentLight q;
+{ vec3 dif0 = reflectedLight.directDiffuse; vec3 wp = (uInv * vec4(-vViewPosition, 1.)).xyz; IncidentLight q;
   for (int i = 0; i < ${NL}; i++) { if (uLc[i].w <= 0.) continue; vec4 b = uLb[i]; if (wp.x < b.x || wp.x > b.z || wp.z < b.y || wp.z > b.w || wp.y < uLy[i].x || wp.y > uLy[i].y) continue;
     vec3 d = (viewMatrix * vec4(uLp[i], 1.)).xyz - geometryPosition; float r = dot(d, d); q.direction = normalize(d); q.color = uLc[i].rgb / (r + .35); q.visible = true;
     RE_Direct(q, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    reflectedLight.indirectDiffuse += uLc[i].rgb * .045 * material.diffuseColor; } }
+    reflectedLight.indirectDiffuse += uLc[i].rgb * .045 * material.diffuseColor; }
+  if (uEx > .5) { reflectedLight.directDiffuse = dif0; reflectedLight.indirectDiffuse = vec3(0.); if (uEx < 1.5) irradiance = vec3(0.); } }
 #ifdef MATA
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(.22)); // the house has no roof here: without this the sun would glare on floors where it never reaches
 #endif
-#include <lights_fragment_end>`;
+#include <lights_fragment_end>
+if (uEx > 1.5) { reflectedLight.directSpecular = vec3(0.); reflectedLight.indirectSpecular = vec3(0.); totalEmissiveRadiance = vec3(0.); }`;
 export function clip(m) { m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>' + GL0).replace('#include <lights_fragment_end>', GL1) }; m.customProgramCacheKey = () => 'lampi'; return m }
 // o: r roughness, m metalness, t texture name, q tile size in metres; the rest goes to the material
 export function mat(c, { r = .62, m = 0, t, q = 1, n = 1, ...o } = {}) { if (!stare.real) return aprinde(new T.MeshLambertMaterial({ color: c === '#ffffff' && t === 'stejar' ? '#b58a62' : c, ...o }), c); const x = new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o }); if (t) { x.defines.MATA = ''; x.map = cu(t + '_c', q, 1); x.normalMap = cu(t + '_n', q); x.normalScale.setScalar(n); if (r === .62) { x.roughnessMap = cu(t + '_r', q); x.roughness = 1 } } return aprinde(clip(x), c) }
@@ -96,8 +98,8 @@ export class Cadru {
       void main() { vec4 c = texture2D(t, v); float d = texture2D(z, v).x; if (d >= 1. || k <= 0.) { gl_FragColor = c; return; }
         vec3 o = loc(v), a = loc(v + vec2(px.x, 0.)) - o, b = o - loc(v - vec2(px.x, 0.)), e = loc(v + vec2(0., px.y)) - o, g = o - loc(v - vec2(0., px.y)); vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(e.z) < abs(g.z) ? e : g)); if (dot(n, o) > 0.) n = -n;
         float vis = 0.; vec3 inap = vec3(0.); vec2 s = gl_FragCoord.xy;
-        for (int r = 0; r < RAZE; r++) { float q = f * float(RAZE) + float(r), u = zar(vec3(s, q)) * 2. - 1., w = zar(vec3(s.yx + 71.7, q + .5)) * 6.28318, l = sqrt(max(0., 1. - u * u)); vec3 D = normalize(n + .999 * vec3(l * cos(w), l * sin(w), u));
-          float L = mix(.12, 2.2, pow(zar(vec3(s + 13.1, q + 3.7)), 1.7)), j = zar(vec3(s + 5.3, q + 9.1)); bool lov = false; vec3 S = o + n * (.012 - o.z * .0009);
+        for (int r = 0; r < RAZE; r++) { float q = f * float(RAZE) + float(r), u = fract(zar(vec3(s, 1.)) + q * .7548776662) * 2. - 1., w = fract(zar(vec3(s.yx + 71.7, 2.5)) + q * .5698402910) * 6.28318, /* each pixel starts elsewhere and moves by a fixed step, so the samples spread evenly and the grain goes away sooner */ l = sqrt(max(0., 1. - u * u)); vec3 D = normalize(n + .999 * vec3(l * cos(w), l * sin(w), u));
+          float L = mix(.12, 2.2, pow(fract(zar(vec3(s + 13.1, 3.7)) + q * .6180339887), 1.7)), j = fract(zar(vec3(s + 5.3, 9.1)) + q * .4142135624); bool lov = false; vec3 S = o + n * (.012 - o.z * .0009);
           for (int i = 0; i < 12; i++) { float m = (float(i) + j) / 12.; vec3 p = S + D * L * m * m; vec4 h = P * vec4(p, 1.); vec2 uv = h.xy / h.w * .5 + .5; if (uv.x < 0. || uv.y < 0. || uv.x > 1. || uv.y > 1.) break; vec3 y = loc(uv); float dz = y.z - p.z; if (dz > .008 && dz < .14 + L * .22) { lov = true; inap += min(texture2D(t, uv).rgb, vec3(3.)); break; } } if (!lov) vis += 1.; }
         vis /= float(RAZE); inap /= float(RAZE); float y = dot(c.rgb, vec3(.3, .6, .1)); vec3 al = clamp(c.rgb / max(max(c.r, max(c.g, c.b)), .02), 0., 1.); // the more sun on it, the less it depends on the light from around
         gl_FragColor = vec4(c.rgb * mix(1., vis, k * .92 * (1. - .6 * smoothstep(.7, 2.2, y))) * (1. + .1 * k) + inap * al * .42 * k, c.a); }`, depthTest: false, depthWrite: false, toneMapped: false });
@@ -109,8 +111,8 @@ export class Cadru {
   // that image (or the finished one, if just a value changed) stays on screen and melts once into the refined one. The average of the
   // first few samples is never shown bare: its shadows still jump, and on a slow phone that was the flicker.
   #k() { const k = this.moale ? Math.min(1, Math.max(0, (this.n - 8) / (this.N - 10))) : 1; return k * k * (3 - 2 * k) }
-  #pastreaza() { const R = this.R; this.q.material = this.mix; this.mix.uniforms.t.value = this.b.texture; this.mix.uniforms.k.value = this.#k(); R.setRenderTarget(this.d); R.render(this.qs, this.qc); R.setRenderTarget(null); this.moale = true }
-  reia(tare) { if (tare) this.moale = false; else if (this.n && this.#k() > 0) this.#pastreaza(); this.n = 0 }
+  #pastreaza() { const R = this.R; this.q.material = this.mix; this.mix.uniforms.t.value = this.b.texture; this.mix.uniforms.k.value = this.#k(); R.setRenderTarget(this.d); R.render(this.qs, this.qc); if (this.kx > 0) { this.mix.uniforms.t.value = this.ex.o.texture; this.mix.uniforms.k.value = this.kx; R.render(this.qs, this.qc); this.kx = 0 } R.setRenderTarget(null); this.moale = true }
+  reia(tare) { const x = this.ex; if (x) { if (!tare && this.kx > 0 && x.cheia && x.cheie(this) === x.cheia) return; x.reia(); this.gataEx = false; x.cheia = '' } if (tare) { this.moale = false; this.kx = 0 } else if (this.n && this.#k() > 0) this.#pastreaza(); this.n = 0 }
   // centre and radius of what the light must cover
   incadrare(c, r) { this.c = c; this.r = r; for (const l of [this.sun, this.sky]) { const k = l.shadow.camera; k.left = k.bottom = -r; k.right = k.top = r; k.near = .1; k.far = r * 4; k.updateProjectionMatrix() } }
   zi({ az, el }) { // night keeps a little cool light, so the plan stays readable
@@ -125,8 +127,12 @@ export class Cadru {
       C.layers.set(0); R.setRenderTarget(this.a); R.clear(); R.render(this.S, C);
       let im = this.a; if (this.oclu && (i || this.N === 1)) { const o = this.ao.uniforms; o.t.value = this.a.texture; o.z.value = this.a.depthTexture; o.P.value.copy(C.projectionMatrix); o.I.value.copy(C.projectionMatrixInverse); o.px.value.set(1 / this.a.width, 1 / this.a.height); o.f.value = i; o.k.value = this.oclu; this.q.material = this.ao; R.setRenderTarget(this.oc); R.render(this.qs, this.qc); im = this.oc }
       this.q.material = this.mix; this.mix.uniforms.t.value = im.texture; this.mix.uniforms.k.value = this.oclu && i ? 1 / i : 1; /* the first sample, shown while moving, has no such light: it is replaced, not averaged */ R.setRenderTarget(this.b); if (!i) R.clear(); R.render(this.qs, this.qc); R.setRenderTarget(null); this.n++; C.setViewOffset(view.w, view.h, view.x, view.y, view.w, view.h)
-    } else if (!sus) return false;
-    this.out.uniforms.t.value = this.b.texture; this.out.uniforms.d.value = this.d.texture; this.out.uniforms.k.value = this.#k(); this.out.uniforms.s.value = this.stins || 0; this.out.uniforms.g.value = this.glow; if (this.glow) this.#straluce(); this.q.material = this.out; R.setRenderTarget(null); R.clear(); R.render(this.qs, this.qc); const bg = this.S.background, sh = R.shadowMap.enabled; this.S.background = null; C.layers.set(1); R.shadowMap.autoUpdate = false; if (!this.faraSus) R.render(this.S, C); R.shadowMap.autoUpdate = true; this.S.background = bg; C.layers.set(0); return true
+    } else if (this.ex && !this.gataEx) return this.#exact(C, view); else if (!sus) return false;
+    this.#arata(C)
+    return true
   }
-  free() { this.oc.dispose(); this.ao.dispose(); this.a.dispose(); this.b.dispose(); this.d.dispose(); this.env.dispose(); for (const x of [...this.e, this.pr, this.bl]) x.dispose(); this.out.dispose(); this.mix.dispose() }
+  #arata(C) { const R = this.R; if (this.kx > 0 && !this.exOprit) { this.out.uniforms.t.value = this.ex.o.texture; this.out.uniforms.d.value = this.b.texture; this.out.uniforms.k.value = this.kx } else { this.out.uniforms.t.value = this.b.texture; this.out.uniforms.d.value = this.d.texture; this.out.uniforms.k.value = this.#k() } this.out.uniforms.s.value = this.stins || 0; this.out.uniforms.g.value = this.glow; if (this.glow) this.#straluce(); this.q.material = this.out; R.setRenderTarget(null); R.clear(); R.render(this.qs, this.qc); const bg = this.S.background, sh = R.shadowMap.enabled; this.S.background = null; C.layers.set(1); R.shadowMap.autoUpdate = false; if (!this.faraSus) R.render(this.S, C); R.shadowMap.autoUpdate = true; this.S.background = bg; C.layers.set(0)
+  }
+  #exact(C, view) { const x = this.ex; if (x.w !== this.a.width || x.h !== this.a.height) x.size(this.a.width, this.a.height); const t = performance.now(); x.t0 ??= t; if (x.n === 0 && x.y === 0) { x.start = t; x.k0 = 0; x.cheia = x.cheie(this) } else x.ritm(Math.min(200, t - x.ultim)); x.ultim = t; x.pas(this, C, view); const topire = this.kx > 0 && this.kx < 1; let arata = topire || !x.aratat; if (x.nou && (x.n >= x.N || !(t - x.ultC < 220)) || topire && x.compus) { if (x.nou) { x.compune(); x.ultC = t; x.compus = true } arata = true; if (x.n >= 6) { x.k0 ||= t; const k = Math.min(1, (t - x.k0) / 700); this.kx = Math.max(this.kx || 0, k * k * (3 - 2 * k), .001) } } if (x.n >= x.N && this.kx >= 1) { this.gataEx = true; x.durata = t - x.start } /* the screen keeps its picture while nothing new is ready: that time goes to the rays */ if (arata || this.gataEx) { x.aratat = true; this.#arata(C) } return true }
+  free() { this.ex?.free(); this.oc.dispose(); this.ao.dispose(); this.a.dispose(); this.b.dispose(); this.d.dispose(); this.env.dispose(); for (const x of [...this.e, this.pr, this.bl]) x.dispose(); this.out.dispose(); this.mix.dispose() }
 }
