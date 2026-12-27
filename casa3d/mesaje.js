@@ -8,7 +8,7 @@ export function cere(m, d, q, ms = 12000) {
 }
 export async function mesaje(m) {
   const { esc } = m, h = m.$('msg'), cutie = [...m.tot.values()].find(d => CERERE in d.caps && RASPUNS in d.caps && d.available); let L = [], pers = [], pana = null, gata = false, cr = null, busy = false, er = '', q = '', p = '', can = ''; h.hidden = false;
-  h.innerHTML = `<div><button class="x" data-mx aria-label="Închide">✕</button><h2>Mesaje</h2><div id="mf"></div><div id="ml"></div></div>`; const F = m.$('mf'), Z = m.$('ml');
+  h.innerHTML = `<div><button class="x" data-mx aria-label="Închide">✕</button><h2>Mesaje</h2><div id="mf" class="act2"></div><div id="ml"></div></div>`; const F = m.$('mf'), Z = m.$('ml');
   const n = m.norm, zi = t => new Date(t).toLocaleDateString('ro', { weekday: 'long', day: 'numeric', month: 'long' }), ora = t => new Date(t).toLocaleTimeString('ro', { hour: '2-digit', minute: '2-digit' }), nume = i => pers.find(x => x.id === i)?.nume || i;
   const filtre = () => { F.innerHTML = `${cutie ? `<div class="ch" role="group" aria-label="Persoana">${[['', 'Toți'], ...pers.map(x => [x.id, x.nume])].map(([k, t]) => `<button data-mp="${esc(k)}" aria-pressed="${p === k}">${esc(t)}</button>`).join('')}</div>` : ''}<div class="g2"><div><label for="mq">Caută în mesaje</label><input id="mq" type="search" autocomplete="off" value="${esc(q)}"></div>${cutie ? `<div><label for="mc">Pe unde a ajuns</label><select id="mc"><option value="">Oriunde</option>${Object.entries(CANAL).map(([k, t]) => `<option value="${k}"${can === k ? ' selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}</div>` };
   const lista = () => {
