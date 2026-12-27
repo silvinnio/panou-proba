@@ -70,6 +70,14 @@ function scaraRotunda(s, p) {
   if (p?.balr ?? true) { const T = []; for (let i = 1; i < n; i++) { const a = a0 + k * (i - .5) * w; T.push([a, y0 + h * i]) } T.push([a0 + k * (n - 1) * w, y0 + H]); for (const [i, [a, y]] of T.entries()) { const A = P(a, R - .035, y); o.push(C('negru', .011, .92, A)); if (i) { const q = P(T[i - 1][0], R - .035, T[i - 1][1] + .92), e = P(a, R - .035, y + .92); bara('lemn', q, e, .042); for (const v of [.32, .62]) bara('negru', [q[0], q[1] - v, q[2]], [e[0], e[1] - v, e[2]], .012) } } }
   const G = Array.from({ length: 28 }, (_, i) => { const a = i * Math.PI / 14; return [Math.sin(a) * (R + .02), Math.cos(a) * (R + .02)] }); return { o, prag: H / 2, gol: G, parti: [G] };
 }
+// The line somebody walks on this stair, from its foot to its top, in its own axes: starts and ends half a step off it.
+export function mersul(s, p) {
+  const H = p?.H || s[1], f = p?.fel || 'drept', { n, h, g } = treapta(p, H), y0 = p?.sens === 'jos' ? -H : 0, [W, D] = amprenta(p), a = TR(p, n), l = cm(p, 'l', 95), pd = cm(p, 'pd', 95), yp = y0 + h * a, zf = D / 2, zp = zf - (a - 1) * g, x1 = W / 2 - l / 2;
+  if (f === 'rotund') { const w = PASR(p), k = p?.dir === 'st' ? -1 : 1, a0 = (p?.u0 ?? 0) * Math.PI / 180, r = cm(p, 'dm', 160) / 2 * .62, L = []; for (let i = 0; i <= n; i++) { const u = a0 + k * Math.min(i - .5, n - 1 + .3) * w; L.push([Math.sin(u) * r, y0 + h * i, Math.cos(u) * r]) } const e = L.at(-1), q = L[0]; return [[q[0] * 2.4, y0, q[2] * 2.4], ...L, [e[0] * 2.4, y0 + H, e[2] * 2.4]] }
+  if (f === 'u') { const e = zp + (n - a - 1) * g; return [[x1, y0, zf + .6], [x1, y0 + h, zf - g / 2], [x1, yp, zp], [x1, yp, zp - pd * .55], [-x1, yp, zp - pd * .55], [-x1, yp + h * .5, zp], [-x1, y0 + H, e], [-x1, y0 + H, e + .6]] }
+  if (f === 'l') { const e = x1 - l / 2 - (n - a - 1) * g; return [[x1, y0, zf + .6], [x1, y0 + h, zf - g / 2], [x1, yp, zp], [x1, yp, zp - l / 2], [x1 - l / 2, yp + h * .5, zp - l / 2], [e, y0 + H, zp - l / 2], [e - .6, y0 + H, zp - l / 2]] }
+  return [[0, y0, zf + .6], [0, y0 + h, zf - g / 2], [0, y0 + H, -zf], [0, y0 + H, -zf - .6]];
+}
 // free height above a tread after a full turn, and under the landing
 export const lumina = (p, H) => { const { n, h } = treapta(p, H), w = PASR(p), t = (n - 1) * w + Math.PI / 3 - 2 * Math.PI; return Math.min(2 * Math.PI / w * h, t > 0 ? H - h * Math.ceil(t / w) : 9) - .05 };
 function scara(s, p) {
