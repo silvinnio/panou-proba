@@ -148,3 +148,16 @@ export function unire(p, q, tol = .06) {
 export function unireToate(L) { let [p, ...R] = L; while (R.length) { const k = R.findIndex(q => unire(p, q)); if (k < 0) return null; p = unire(p, R.splice(k, 1)[0]) } return p }
 // Free distance from a box to the walls around it: [left, right, up, down] in metres, null where nothing stands
 export function distante(p, x, z, hw, hd) { const r = [null, null, null, null]; p.forEach((A, i) => { const B = p[(i + 1) % p.length]; for (const k of [0, 1]) { const c = [x, z][1 - k], a = A[1 - k], b = B[1 - k]; if (a <= c === b <= c) continue; const v = A[k] + (B[k] - A[k]) * (c - a) / (b - a) - [x, z][k], j = k * 2 + (v > 0 ? 1 : 0), g = Math.abs(v) - [hw, hd][k]; if (r[j] === null || g < r[j]) r[j] = +g.toFixed(3) } }); return r }
+
+// How the leaf of a door or window moves, in the axes of its own opening (x along the wall, z across it).
+// o.bal: hinges at the end with the larger (1) or smaller (-1) coordinate of the house; o.sp: opens towards the larger or smaller side; o.jum: the
+// half that moves, or the way a sliding door goes; o.fel: '' hinges, 'culis' slides, 'jos' tips in at the top. Kept in the coordinates of the house, so
+// a wall that is drawn the other way round changes nothing. t = which side is outside (the opening looks to -t from the inside), 0 = a wall between rooms
+export function canat(o, ux, uz, t) {
+  const L = Math.abs(ux) >= Math.abs(uz), su = Math.sign(L ? ux : uz) || 1, sn = Math.sign(L ? ux : -uz) || 1, g = o.tip === 'garaj', gl = o.tip === 'glisanta', fus = o.tip === 'fus', f = o.tip === 'fereastra', cu = o.fel === 'culis' && !gl && !g && !fus, fel = g ? 'garaj' : gl || f && cu ? 'glis' : cu ? 'perete' : f && o.fel === 'jos' ? 'jos' : 'bal';
+  const dir = o.sp ? -o.sp * sn : t || 1, jum = o.jum ? o.jum * su : -1, k = o.bal ? -o.bal * su : fus ? -jum : 1, dub = fel === 'bal' && (o.tip === 'dubla' || f && (o.can ? o.can === 2 : o.w > 1.3)) || fel === 'perete' && o.tip === 'dubla'; // k = 1: hinges at -x, the leaf reaches to +x; opens towards z = -dir
+  return { fel, dir, jum, k, dub, su, sn, zi: fel === 'glis' ? -(t || dir) : -dir } // zi = where the person stands who says left and right
+}
+export const DESCHIS = { usa: 77, dubla: 77, fereastra: 46, fus: 77 }; // degrees, when nothing is chosen
+// 'st' or 'dr' as seen from inside, for the hinges ('bal') and for the half that moves ('jum'), and back
+export const parteV = (c, ce) => (ce === 'bal' ? -c.k : c.jum) === c.zi ? 'dr' : 'st', punePV = (c, v) => (v === 'dr' ? c.zi : -c.zi) * c.su;

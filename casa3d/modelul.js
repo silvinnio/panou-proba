@@ -1,7 +1,7 @@
 // The user's own 3D model of the car: a .glb kept only on this device (IndexedDB), never part of the app or of the configuration file.
 import * as T from 'three';
 const baza = () => new Promise((da, nu) => { const r = indexedDB.open('casa3d', 1); r.onupgradeneeded = () => r.result.createObjectStore('modele'); r.onsuccess = () => da(r.result); r.onerror = () => nu(r.error) });
-const cu = async (mod, f) => { const b = await baza(); try { return await new Promise((da, nu) => { const t = b.transaction('modele', mod), r = f(t.objectStore('modele')); t.oncomplete = () => da(r.result); t.onerror = t.onabort = () => nu(t.error) }) } finally { b.close() } };
+export const cu = async (mod, f) => { const b = await baza(); try { return await new Promise((da, nu) => { const t = b.transaction('modele', mod), r = f(t.objectStore('modele')); t.oncomplete = () => da(r.result); t.onerror = t.onabort = () => nu(t.error) }) } finally { b.close() } };
 export const citeste = () => cu('readonly', s => s.get('auto')).catch(() => null), scoate = () => cu('readwrite', s => s.delete('auto'));
 async function deschide(x) { // -> what piese.js places: the scene, its middle, size and lowest point
   const { GLTFLoader } = await import('./gltf.min.js'), g = await new GLTFLoader().parseAsync(x.date, ''); let n = 0; g.scene.traverse(o => { if (o.isMesh) n += (o.geometry.index?.count || o.geometry.attributes.position.count) / 3 }); if (!n) throw new Error('Fișierul nu conține niciun obiect 3D.');

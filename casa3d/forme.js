@@ -1,5 +1,5 @@
 // Furniture, stairs and garden pieces built from measures. Pure: size and options in, a list of simple solids out; piese.js and piese_real.js draw them.
-import { FEL } from './ziduri.js';
+import { FEL } from './ziduri.js'; import { bar, tejghea, modular, latimea, PAR_CORP } from './corpuri.js';
 // Solid: { f: 'b' box | 'c' cylinder | 's' ball | 'k' cone, m: material role, s: [w, h, d], p: [x, base y, z], r: rounding, rot, t: soft part drawn instead, where there is one }. Metres, base at y = 0, back towards -z.
 //        f: 'w' = a wedge: s = [outer radius, height, inner radius], u = its angle, its middle towards +z before rot.
 // Option: [label, default, min, max] in cm | [label, default, min, max, ''] a plain number | [label, default, { value: text }] a choice | [label, true|false]
@@ -139,9 +139,10 @@ function pereteTeh(s, p) {
     if (k === 'siguranta') o.push(C('rosu', .085, .06, [x - .15, 1.12, z + .1]), S('rosu', [.17, .15, .17], [x - .15, 1.18, z + .1]), B('alb', [.2, .03, .17], [x - .15, 1.09, z + .1], .01), cil('alb', .075, .035, [x + .15, 1.18, z + .04], 'z'), cil('alb', .05, .02, [x + .15, 1.18, z + .065], 'z'), C('rosu', .075, .46, [x + .02, .06, z + .13]), S('rosu', [.15, .12, .15], [x + .02, .52, z + .13]), cil('negru', .022, .08, [x + .02, .57, z + .13], 'y'), B('alb', [.13, .1, .04], [x + .15, .85, z + .04], .02));
   } return largit(o, s, STEH);
 }
-export const FORME = { instalatie_apa: instApa, perete_tehnic: pereteTeh, raft_incarcare: raftInc, coltar_m: coltar, pat_m: patm, dulap_m: dulapm, masa_m: masam, buc_m: bucm, scara_m: scara, perete_m: perete, gard, poarta, copac, gard_viu: gardviu, piscina, casuta, copertina, umbrela, sezlong, gratar, leagan, stalp, strat, roata };
+export const FORME = { instalatie_apa: instApa, perete_tehnic: pereteTeh, raft_incarcare: raftInc, coltar_m: coltar, pat_m: patm, dulap_m: dulapm, masa_m: masam, buc_m: bucm, scara_m: scara, perete_m: perete, gard, poarta, copac, gard_viu: gardviu, piscina, casuta, copertina, umbrela, sezlong, gratar, leagan, stalp, strat, roata, bar_m: bar, tejghea_m: tejghea, modul_m: modular };
 const LS = { fara: 'Fără', st: 'Pe stânga', dr: 'Pe dreapta' };
 export const PAR = {
+  ...PAR_CORP,
   perete_m: { fel: ['Felul', '', Object.fromEntries(Object.entries(FEL).filter(([k]) => !['fara', 'jos'].includes(k)))], h1: ['Partea de jos, la „cu sticlă deasupra”', 100, 10, 250], mt: ['Finisajul părții zidite', '', { '': 'Simplu', vopsea: 'Vopsea', tencuiala: 'Tencuială decorativă', caramida: 'Cărămidă aparentă', caramida_v: 'Cărămidă vopsită', piatra: 'Piatră naturală', lambriu: 'Lambriu de lemn', faianta: 'Faianță', beton: 'Beton aparent', tapet: 'Tapet cu dungi' }] },
   coltar_m: { st: ['Latura stângă (0 = fără)', 200, 0, 600], dr: ['Latura dreaptă (0 = fără)', 0, 0, 600], ad: ['Adâncimea', 95, 60, 160], sez: ['Înălțimea șezutului', 44, 25, 60], sp: ['Grosimea spătarului', 22, 8, 40], br: ['Lățimea brațelor (0 = fără)', 18, 0, 40], sl: ['Șezlong, latura fără spătar', '', { '': 'Fără', st: 'Stânga', dr: 'Dreapta' }], per: ['Perne decorative', 2, 0, 8, ''] },
   pat_m: { cad: ['Înălțimea cadrului', 28, 5, 60], sal: ['Grosimea saltelei', 22, 8, 40], gt: ['Grosimea tăbliei', 8, 2, 40], lat: ['Cadru mai lat decât salteaua', 3, 0, 40], per: ['Perne', 2, 0, 4, ''], lad: ['Cu ladă, plin până la podea', false], tl: ['Tăblie mai lată decât patul', false] },
@@ -154,7 +155,7 @@ export const PAR = {
   tablou: { mod: ['Imagine', '', { '': 'Fotografie veche', abstract: 'Abstract', munti: 'Munți', frunze: 'Frunze', mare: 'Marea', oras: 'Oraș, alb-negru' }], rama: ['Rama', 'negru', { negru: 'Subțire, culoarea aleasă', stejar: 'Stejar', alb: 'Albă', auriu: 'Aurie', fara: 'Fără ramă, pânză' }], pp: ['Margine albă în jurul imaginii', true] },
   copac: { tip: ['Fel', 'foi', { foi: 'Foioase', brad: 'Brad', pom: 'Pom fructifer' }] }, copertina: { per: ['Prinsă de perete, stâlpi doar în față', false], st: ['Acoperiș de sticlă', false] },
 };
-export const LIPITE = { coltar_m: (s, p) => { s[2] = Math.max(p?.ad ?? 95, p?.st ?? 200, p?.dr ?? 0) / 100 }, buc_m: (s, p) => { s[2] = Math.max(p?.ad ?? 60, p?.st ?? 0, p?.dr ?? 0) / 100 }, scara_m: (s, p) => { [s[0], s[2]] = amprenta(p).map(v => +v.toFixed(3)) } }; // sizes that follow from the options
+export const LIPITE = { coltar_m: (s, p) => { s[2] = Math.max(p?.ad ?? 95, p?.st ?? 200, p?.dr ?? 0) / 100 }, buc_m: (s, p) => { s[2] = Math.max(p?.ad ?? 60, p?.st ?? 0, p?.dr ?? 0) / 100 }, modul_m: (s, p) => { s[0] = +(latimea(p) || .6).toFixed(3) }, scara_m: (s, p) => { [s[0], s[2]] = amprenta(p).map(v => +v.toFixed(3)) } }; // sizes that follow from the options
 // the stair to the basement that starts behind the door of `m`: straight, under the high flight and the landing. H = the height it goes down
 export function scaraBeci(m, H) {
   const p = m.p || {}, n0 = Math.max(3, p.n ?? 16), a = TR(p, n0), g0 = cm(p, 'g', 27), l = cm(p, 'l', 95), f = p.fel || 'drept', [W, D] = amprenta(p), pd = f === 'u' ? cm(p, 'pd', 95) : l, L = f === 'drept' ? (n0 - 1 - Math.ceil(n0 * .3)) * g0 : (n0 - a - 1) * g0 + pd - .08, ld = Math.round((l - .16) * 100), n1 = Math.max(6, Math.round(H / .2)), n = Math.max(6, Math.ceil(H / .23), Math.min(n1, Math.floor((L - .12) / .22) + 1)), g = Math.max(17, Math.min(27, Math.floor((L - .12) / (n - 1) * 100))), lung = (n - 1) * g / 100;

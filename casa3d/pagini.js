@@ -1,7 +1,7 @@
 // Which page is open and what was open before it. Every opened page is one step in the browser's own history, so the Back button of the phone
 // closes one page, not the application. The page that opens the others is never lost: closing a page shows the one it was opened from, at the same place.
 // A page = { t: kind, ... }; t = '' is the house itself. `a` says what is open now and can show a page again.
-const cheie = p => JSON.stringify([p.t, p.f, p.id, p.foaie, p.ales, p.sel]);
+const cheie = p => JSON.stringify([p.t, p.sec, p.f, p.id, p.foaie, p.ales, p.sel]);
 export class Pagini {
   constructor(a) { this.a = a; this.S = [{ t: '' }]; this.h = 0; this.lucru = 0; try { history.replaceState({ ...history.state, c3d: 0 }, '') } catch { } addEventListener('popstate', e => this.#pop(e)) }
   get sus() { return this.S.at(-1) } get parinte() { return this.S.length > 2 ? this.S.at(-2) : null }
