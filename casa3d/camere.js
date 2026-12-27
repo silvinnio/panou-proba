@@ -45,7 +45,7 @@ function fereastra(det) {
 }
 export function deschide(m, id, viu) { M = m; inchide(1); W = { d: camere(m).find(d => d.id === id) || null }; fereastra(); if (!W.d) return; bucla(); if (viu) pornesteVideo() }
 export function inchide(pastreaza) { if (!W) return false; opresteVideo(); clearInterval(W.ceas); clearInterval(W.sec); const s = W.d && S(W.d.id); W = null; if (s?.url) { URL.revokeObjectURL(s.url); s.url = null } if (!pastreaza) M.$('cv').hidden = true; return true }
-export const deschisa = () => !!W;
+export const deschisa = () => !!W, care = () => W?.d?.id || '';
 export function apasat(m, b) { // true = the button was one of ours
   const D = b.dataset; M = m; if ('kam' in D) { deschide(m, D.kam, 'kv' in D); return true } if ('kx' in D) { inchide(); m.draw(); return true } if ('kstr' in D) { m.setUi({ cam: { ...m.ui.cam, strans: !(m.ui.cam?.strans ?? false) } }); m.draw(); return true } if (!W) return false;
   if ('kv' in D) { if (W.viu) { opresteVideo(); bucla() } else pornesteVideo(); return true } if ('kre' in D) { opresteVideo(); bucla(); return true } if ('kfs' in D) { const x = el('#kbx'); (document.fullscreenElement ? document.exitFullscreen() : x.requestFullscreen?.() || x.querySelector('video').webkitEnterFullscreen?.())?.catch?.(() => { }); return true } if ('kloc' in D) { inchide(); m.aranjeaza('cam'); return true } return false

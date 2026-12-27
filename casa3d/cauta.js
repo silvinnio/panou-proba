@@ -35,15 +35,16 @@ const lunga = e => { const s = e.target.closest?.('select'); return s && !s.disa
 for (const n of ['mousedown', 'click']) document.addEventListener(n, e => { const s = lunga(e); if (!s) return; e.preventDefault(); e.stopPropagation(); if (n === 'click') deschide(s) }, true);
 document.addEventListener('keydown', e => { const s = lunga(e); if (s && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); deschide(s) } }, true);
 
-const filtreaza = (cutieBife, q) => { for (const l of cutieBife.querySelectorAll(':scope > label')) l.style.display = potrivit(l.textContent, q) ? '' : 'none' };
+const alor = (p, a) => p.querySelectorAll(`:scope > label:has(> input[type=checkbox][${a}])`); // only the ticks of this list, not the other fields of the window
+const filtreaza = (cutieBife, a, q) => { for (const l of alor(cutieBife, a)) l.style.display = potrivit(l.textContent, q) ? '' : 'none' };
 function bife() {
   for (const a of BIFE) {
     const prim = document.querySelector(`label > input[type=checkbox][${a}]`); if (!prim) continue;
     for (const p of new Set([...document.querySelectorAll(`label > input[type=checkbox][${a}]`)].map(x => x.parentElement.parentElement))) {
-      if (p.querySelector(':scope > .caut') || p.querySelectorAll(':scope > label').length < PRAG) continue;
+      if (p.querySelector(':scope > .caut') || alor(p, a).length < PRAG) continue;
       const i = document.createElement('input'); i.type = 'search'; i.className = 'caut'; i.placeholder = 'Caută în listă…'; i.autocomplete = 'off'; i.setAttribute('aria-label', 'Caută în listă'); i.value = Q[a + (p.dataset.lista || '')] || '';
-      i.oninput = e => { e.stopPropagation(); Q[a + (p.dataset.lista || '')] = i.value; filtreaza(p, i.value) }; i.onchange = e => e.stopPropagation();
-      p.insertBefore(i, p.querySelector(':scope > label')); if (i.value) filtreaza(p, i.value); if (Q.activ === a + (p.dataset.lista || '')) i.focus();
+      i.oninput = e => { e.stopPropagation(); Q[a + (p.dataset.lista || '')] = i.value; filtreaza(p, a, i.value) }; i.onchange = e => e.stopPropagation();
+      p.insertBefore(i, alor(p, a)[0]); if (i.value) filtreaza(p, a, i.value); if (Q.activ === a + (p.dataset.lista || '')) i.focus();
       i.onfocus = () => { Q.activ = a + (p.dataset.lista || '') }; i.onblur = () => setTimeout(() => { if (i.isConnected && document.activeElement !== i) Q.activ = '' });
     }
   }
