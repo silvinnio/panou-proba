@@ -28,7 +28,7 @@ export class Echipamente {
   pune(Q) {
     let nou = false; this.viu = false; for (const tip of ['apa', 'teh']) {
       const q = Q?.[tip], K = this.casa, kF = q ? [K.stamp, q.room, K.real, q.fara || ''].join('|') : ''; if (this.B[tip]?.kF !== kF) { this.#scoate(tip); if (q) { const L = this.loc(tip, q.room, q.ids), b = this.B[tip] = { kF, L, ids: q.ids, g: new T.Group(), v: null }; if (L) { K.G[L.e]?.add(b.g); b.g.position.set(L.x, L.y, L.z); b.g.rotation.y = L.rot; b.g.userData.ech = tip; b.e = [0, 1, 2].map(i => L.s[i] / BAZA[tip][1][i]); if (!L.pus) { b.fix = piesa(BAZA[tip][0], L.s, undefined, undefined, q.fara ? { fara: q.fara } : undefined); b.g.add(b.fix) } const h = b.tinta = new T.Mesh(new T.BoxGeometry(...L.s)); h.position.y = L.s[1] / 2; h.visible = false; b.g.add(h); nou ||= !!q.ids } } }
-      const b = this.B[tip]; if (!b?.L || !q) continue; const kV = JSON.stringify([tip === 'apa' ? ['s1', 's2', 's3', 's4', 's5', 'can', 'retea', 'robinet', 'alim', 'run', 'joasa', 'f', 'umple', 'plin', 'r'].map(k => q.S[k]) : q.G, q.t, tip === 'apa' && K.fx.o.putere]); if (kV !== b.v) { b.v = kV; this.#viu(b); tip === 'apa' ? this.#apa(b, q) : this.#teh(b, q) } if (b.curge && K.G[b.L.e]?.visible !== false) this.viu = true;
+      const b = this.B[tip]; if (!b?.L || !q) continue; if (!!q.semn !== !!b.semn || q.semn?.ef !== b.semn?.userData.ef) { b.semn?.parent?.remove(b.semn); b.semn = null; if (q.semn) { const s = b.semn = new T.Sprite(K.semnMat(q.semn.ef)); s.userData.ef = q.semn.ef; s.renderOrder = 30; s.position.y = b.L.s[1] + .45; b.g.add(s) } } const kV = JSON.stringify([tip === 'apa' ? ['s1', 's2', 's3', 's4', 's5', 'can', 'retea', 'robinet', 'alim', 'run', 'joasa', 'f', 'umple', 'plin', 'r'].map(k => q.S[k]) : q.G, q.t, tip === 'apa' && K.fx.o.putere]); if (kV !== b.v) { b.v = kV; this.#viu(b); tip === 'apa' ? this.#apa(b, q) : this.#teh(b, q) } if (b.curge && K.G[b.L.e]?.visible !== false) this.viu = true;
     }
     return nou; // the devices it stands for have to go from the picture
   }
@@ -55,5 +55,7 @@ export class Echipamente {
   atins(o, punct) { for (let g = o; g; g = g.parent) { const tip = g.userData.ech; if (!tip) continue; const b = this.B[tip], q = b.g.worldToLocal(punct.clone()), x = q.x / b.e[0], y = q.y / b.e[1]; if (tip === 'teh') return { tip, zona: LOC_TEH.reduce((a, c) => Math.abs(c[1] - x) < Math.abs(a[1] - x) ? c : a)[0] }; return { tip, zona: x > .66 && x < 1.52 && y < 1.6 && q.z / b.e[2] > -.28 ? 'dedurizator' : '' } } return null }
   // a device already shown on the block does not stand on the map a second time
   ia(i) { return Object.values(this.B).some(b => b.L && b.ids?.has(i.id)) }
+  // the signs that stand above the equipment now
+  get semne() { return Object.values(this.B).filter(b => b.L && b.semn).map(b => b.semn) }
   get forme() { return Object.values(this.B).filter(b => b.L).map(b => b.g) }
 }

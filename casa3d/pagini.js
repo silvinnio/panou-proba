@@ -31,6 +31,15 @@ export class Pagini {
       this.S.pop(); await a.arata(this.sus)
     }); return true
   }
+  // the X of Settings and of the pages opened from there: everything closes at once, the house stays. „Înapoi” is the one that goes back one page
+  async inchide() {
+    if (this.lucru || !this.S.some(p => p.t === 'se')) return this.inapoi(); const { a } = this; if (a.modal()) { a.inchideModal(); this.cere(); return true } if (cheie(a.acum()) !== cheie(this.sus)) this.pas(); if (this.S.length < 2 || this.lucru) return this.S.length > 1;
+    await this.tine(async () => {
+      if (this.sus.t === 'ad' && a.adSchimbat()) { const r = await a.intreaba('ad'); if (r === 's') { if (!a.adSalveaza()) return } else if (r !== 'r') return }
+      if (this.sesiune() && a.nesalvat()) { const r = await a.intreaba('setari'); if (r === 's') a.salveaza(); else if (r === 'r') await a.renunta(); else return }
+      this.S = [this.S[0]]; await a.arata(this.S[0])
+    }); return true
+  }
   // ---- the browser's history follows the pages
   #sincron() { if (this.pe) return; const d = this.S.length - 1 + (this.a.modal() ? 1 : 0); try { if (this.h < d) while (this.h < d) history.pushState({ c3d: ++this.h }, ''); else if (this.h > d) { this.pe = setTimeout(() => { this.pe = 0; this.h = history.state?.c3d ?? 0 }, 600); history.go(d - this.h) } } catch { this.h = d } }
   #pop(e) {

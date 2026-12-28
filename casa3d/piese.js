@@ -59,4 +59,4 @@ export function piesa(k, s, color, ready, par) {
     if (TIP[k]) { let l = null; m.traverse(q => { if (q.isMesh && /lamp|light|glass|screen|white/i.test(q.material.userData.nume || '')) l = q.material }); g.userData.lum = l } ready?.(g)
   }).catch(() => { al ? desen() : DRAW.cutie(g, w, h, d, color); ready?.(g) }); return g
 }
-export function free(g) { g.userData.dead = true; g.traverse(o => { if (o.isMesh) o.material.dispose?.() }) } // shapes and files stay cached for the next draw
+export function free(g) { g.userData.dead = true; g.traverse(o => { if (o.isMesh) { o.material.dispose?.(); o.userData.m0?.dispose?.() } }) } // shapes and files stay cached for the next draw

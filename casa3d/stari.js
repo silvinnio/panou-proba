@@ -78,6 +78,9 @@ export const parti = (d, alese, ctx, px) => {
   for (const p of P) if (p.din && p.capk !== 'onoff' && (nd[p.din] > 1 || p.buton)) p.nume = p.cap; // several values of one device carry the name of the value
   const n = {}; for (const p of P) n[p.nume] = (n[p.nume] || 0) + 1; for (const p of P) if (p.din && n[p.nume] > 1 && p.nume !== p.din) p.nume = `${p.cap}, ${p.din}`; return P.map(p => rol(p, px?.[p.id], ctx))
 };
+// Has the car been silent for too long? Its own word first, then the age of the newest value; 0 hours = never old
+export const VECHI = { ore: 48, cul: '#7fb6d9' };
+export function dateVechi(d, v, acum = Date.now()) { const ore = v?.ore ?? VECHI.ore; if (d.kind !== 'masina' || !ore) return false; if (d.available === false || d.caps?.['alarm_generic.nodata'] === true) return true; const t = Math.max(0, ...Object.values(d.at || {}).filter(x => typeof x === 'number')); return t > 0 && acum - t > ore * 36e5 }
 // Is the car at home? From a variable or a value chosen by the user, or from one with a telling name. undefined = nobody says.
 export function acasa(d, prez, ctx) {
   if (d.kind !== 'masina' || prez === 'mereu') return undefined; let v; if (prez) { const [t, i] = [prez[0], prez.slice(2)], [id, k] = i.split('~'); v = t === 'v' ? ctx.vars?.get(i)?.value : ctx.dev.get(id)?.caps[k]; if (v === undefined) return null } else { const x = [...ctx.vars?.values?.() || []].find(v => { const n = norm(v.name); return /\b(bmw|x5|masina)\b/.test(n) && /\b(acasa|garaj)\b/.test(n) }); if (!x) return undefined; v = x.value }

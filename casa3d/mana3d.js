@@ -44,7 +44,7 @@ export class Mana3d {
     if (h !== this.h) { this.h = h; s.innerHTML = h }
   }
   #jos(e) {
-    const g = e.target.closest('[data-k]'); if (!g || this.dr) return; e.preventDefault(); e.stopPropagation(); this.svg.setPointerCapture(e.pointerId); const M = this.#manere(), k = Object.entries(this.poz).map(([k, p]) => [Math.hypot(p[0] - e.clientX, p[1] - e.clientY), k]).sort((a, b) => a[0] - b[0])[0]?.[1], L = M?.L.find(q => q[0] === k); if (!L) return; const ed = this.ed; ed.incepe();
+    const g = e.target.closest('[data-k]'); if (!g || this.dr) return; e.preventDefault(); e.stopPropagation(); if (e.button) return e.button === 2 ? this.ed.dreapta() : undefined; this.svg.setPointerCapture(e.pointerId); const M = this.#manere(), k = Object.entries(this.poz).map(([k, p]) => [Math.hypot(p[0] - e.clientX, p[1] - e.clientY), k]).sort((a, b) => a[0] - b[0])[0]?.[1], L = M?.L.find(q => q[0] === k); if (!L) return; const ed = this.ed; ed.incepe();
     const d = this.dr = { k, s: [e.clientX, e.clientY], b: M.b, u: M.u, D: ed.distante()?.[4], mv: 0 }; if (L[2]) { const a = this.#ec(L[1]), q = this.#ec(L[1].clone().addScaledVector(L[2], .2)); d.a = [(q[0] - a[0]) / .2, (q[1] - a[1]) / .2] } if (k === 'muta') d.p = this.#plan(...d.s, L[1].y); if (k === 'rot' || k === 'muta') d.h = L[1].y; if (k[0] === 'l') d.l = ed.apucaLatura(+k.slice(1)); this.casa.O.enabled = false
   }
   #misca(e) {
@@ -58,7 +58,7 @@ export class Mana3d {
   }
   // while the finger moves, the piece already in the scene is moved and stretched; it is built again, properly, when the finger lifts
   #arata(b0) { const b = this.ed.piesa(), c = this.casa, ni = c.inaltat(this.ed.et, b.x, b.z), k = b.s.map((v, i) => v / b0.s[i]), r = b.rot * Math.PI / 180; if (b.t === 'm') { for (const p of c.mob) if (p.userData.mid === b.id) { const o = p.userData.og ??= Math.sign(p.scale.x) || 1; p.position.set(b.x, .05 + b.y + ni, b.z); p.rotation.y = r; p.scale.set(o * k[0], k[1], k[2]) } } else { const o = c.mk.get(b.id); if (o) { o.g.position.x = b.x; o.g.position.z = b.z; o.p.position.y = b.y + .05 + ni; o.p.rotation.y = r; o.p.scale.set(...k) } } c.need('editare') }
-  #sus() { const d = this.dr; if (!d) return; this.dr = null; this.casa.O.enabled = true; this.ed.gata(!!d.mv) }
+  #sus() { const d = this.dr; if (!d) return; this.dr = null; this.casa.O.enabled = true; this.ed.gata(!!d.mv); if (!d.mv && this.ed.mode === 'sel') this.#atinge(...d.s) } // a handle only tapped is no obstacle
   // a tap chooses what is under it: a piece, a device, a door or window, and in the rooms screen the floor
   #alege(x, y, sf) { // „Selectează”: everything along the line of sight, nearest first, so that a second tap can go on to the next one
     const c = this.casa, ed = this.ed, S = [], pune = (t, id) => { if (!S.some(q => q.t === t && q.id === id)) S.push({ t, id }) }, vede = o => { for (let k = o; k; k = k.parent) if (!k.visible) return false; return true }, y0 = this.y0 + .06, ray = this.#raza(x, y);

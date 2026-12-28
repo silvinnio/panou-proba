@@ -63,8 +63,11 @@ export function contor(d) {
   return { w: F.reduce((s, f) => s + f.w, 0), faze: F, at: Math.max(...F.map(f => f.at)), kwh: E.length ? E.reduce((s, k) => s + c[k], 0) : numar(c.meter_power) ? c.meter_power : null, capK: E.length ? E : numar(c.meter_power) ? ['meter_power'] : [], capW: F.map(f => f.cap) }
 }
 // Who draws it: every device that measures itself. `rest` = what no device reports.
-export function energie(devs) {
-  const D = [...devs], M = D.filter(d => d.available !== false && esteContor(d)).map(d => ({ d, ...contor(d) })).sort((a, b) => (b.w ?? -1) - (a.w ?? -1))[0] || null, C = D.filter(d => d.available !== false && !esteContor(d) && numar(d.caps.measure_power) && d.caps.measure_power >= .5).map(d => ({ d, w: d.caps.measure_power })).sort((a, b) => b.w - a.w), suma = C.reduce((s, x) => s + x.w, 0);
+// `src` = the user's choice for the consumption of the house: a device, 'suma' (what is measured, added up), or nothing: the meter found by itself.
+export function energie(devs, src) {
+  const D = [...devs], M = D.filter(d => d.available !== false && esteContor(d)).map(d => ({ d, ...contor(d) })).sort((a, b) => (b.w ?? -1) - (a.w ?? -1))[0] || null, A = src && src !== 'suma' && typeof src === 'object' && 'measure_power' in src.caps ? src : null, C = D.filter(d => d.available !== false && !esteContor(d) && d !== A && numar(d.caps.measure_power) && d.caps.measure_power >= .5).map(d => ({ d, w: d.caps.measure_power })).sort((a, b) => b.w - a.w), suma = C.reduce((s, x) => s + x.w, 0);
+  if (src === 'suma') return { contor: null, w: suma, consum: C, suma, rest: null, sum: true };
+  if (A) { const w = A.available === false ? null : contor(A).w; return { contor: { d: A, ...contor(A), w }, w, consum: C, suma, rest: w != null ? Math.max(0, w - suma) : null } }
   return { contor: M, w: M?.w ?? null, consum: C, suma, rest: M?.w != null ? Math.max(0, M.w - suma) : null }
 }
 // kWh since `de` (ms) from log entries [{t, v}] of a growing counter, up to the value of now.
@@ -88,6 +91,7 @@ export function imbina(plan, loc, cfg, j) {
 
 export function kindOf(d) {
   const c = d.caps, has = k => k in c, n = norm(d.name);
+  if (d.class === 'car') return 'masina'; // first of all: its tyres have pressures too, and once made it a pressure gauge
   if (AVARIE.test(n) && has('onoff')) return 'avarie';
   if (TEHNIC.test(n) && has('onoff')) return 'tehnic';
   if (esteContor(d)) return 'contor';
@@ -102,7 +106,6 @@ export function kindOf(d) {
   if (has('locked')) return 'yala';
   if (has('windowcoverings_set')) return 'rulou';
   if (has('target_temperature')) return 'termostat';
-  if (d.class === 'car' && has('measure_battery')) return 'masina';
   if (has('alarm_presence')) return 'prezenta';
   if (has('alarm_motion') && d.class === 'sensor') return 'prezenta';
   if (has('alarm_contact') && d.class === 'sensor') return 'contact';

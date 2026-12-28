@@ -4,10 +4,23 @@ import { norm, PRAG } from './reguli.js';
 export const FAZE = { spalare: ['Spălare inversă', 245, 'Apa urcă prin rășină, o afânează și scoate mizeria la canal.'], sara: ['Saramură și clătire lentă', 1205, 'Saramura coboară încet prin rășină și ia locul calcarului, care pleacă la canal.'], ump: ['Reumplere cu apă', 1205, 'Apa intră în vasul cu sare și pregătește saramura pentru data viitoare.'], clat: ['Clătire rapidă', 485, 'Apa curată spală resturile de saramură din rășină și merge la canal.'] };
 const care = t => { const n = norm(t); return /invers/.test(n) ? 'spalare' : /saramur|lenta/.test(n) ? 'sara' : /umpl/.test(n) ? 'ump' : /clatire|rapid/.test(n) ? 'clat' : null }, sec = t => { const m = /(\d+):(\d\d)/.exec(t); return m ? +m[1] * 60 + +m[2] : null };
 export const ceas = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` };
-export function aduna(D) {
+// The parts whose device can be chosen by hand, and the alarms of the installation itself: [name, sign, how serious by itself, what to do, is it on?]
+export const ROLURI = { presr: 'Presostat rețea', robinet: 'Robinet general', pompa: 'Pompă de presiune', ded: 'Dedurizator, etapele', priza: 'Dedurizator, priza', presc: 'Presostat casă', reteaN: 'Presiunea din rețea, în bar', casaN: 'Presiunea din casă, în bar' };
+export const ALARME = {
+  retea: ['Rețeaua orașului nu are apă', 'A10', 'critic', 'Casa mai are apă doar cât ține rezervorul.', S => S.retea === false, 'presr'],
+  pompa: ['Pompa este oprită', 'A10', 'critic', 'Casa nu are presiune. Pornește pompa dacă nu ai oprit-o tu.', S => S.alim === false, 'pompa'],
+  joasa: ['Presiunea din casă este sub 2 bar', 'A10', 'critic', 'Se folosește multă apă, pompa nu merge sau este o scurgere.', S => S.joasa === true && !S.f, 'presc'],
+  robinet: ['Robinetul general este închis', 'F4', 'avert', 'Rezervorul nu se mai umple.', S => S.robinet === false, 'robinet'],
+  inund: ['Inundație sau blocaj de inundație', 'A5', 'critic', 'Verifică detectoarele și robinetul general.', S => S.ud.length > 0 || S.bloc, 'robinet'],
+  ded: ['Dedurizatorul cere o verificare', 'F4', 'avert', 'Vezi aplicația Dedurizator din Homey.', (S, G) => G.ded?.available !== false && G.ded?.caps.alarm_dedurizator === true, 'ded'],
+  regen: ['Dedurizatorul se regenerează', 'F4', 'nu', 'Presiunea mai mică este normală cât durează.', S => !!S.f, 'ded'],
+  legatura: ['O piesă nu mai are legătură cu Homey', 'F4', 'avert', 'Starea ei nu se mai cunoaște.', (S, G) => Object.keys(ROLURI).some(k => G[k]?.available === false), 'presr'] };
+// What is on now, the most serious first: [{ k, t, ef, niv, sfat, d }]. ales = { alarm: { niv, ef } } as chosen by the user
+export const alarmeApa = (G, S, ales = {}) => Object.entries(ALARME).map(([k, [t, ef, niv, sfat, f, p]]) => ({ k, t, ef: ales[k]?.ef || ef, niv: ales[k]?.niv || niv, sfat, on: f(S, G), d: k === 'legatura' ? Object.keys(ROLURI).map(r => G[r]).find(d => d?.available === false) : G[p] })).filter(a => a.on && a.niv !== 'nu').sort((a, b) => ['critic', 'avert', 'info'].indexOf(a.niv) - ['critic', 'avert', 'info'].indexOf(b.niv));
+export function aduna(D, dis = {}) {
   const A = [...D].filter(d => d.caps), g = (re, f) => A.find(d => re.test(norm(d.name)) && f(d.caps)), on = c => 'onoff' in c, nrc = d => d && (d.presiune || Object.keys(d.caps).find(k => /status1$/.test(k) && typeof d.caps[k] === 'number'));
   const casaN = g(/^apa rece casa/, () => true), reteaN = g(/^apa rece retea/, () => true);
-  return { presr: g(/^lipsa apa/, on), robinet: g(/^(robinet|vana)\b/, on), pompa: g(/^pompa\b.*\bapa\b/, on), ded: A.find(d => 'ded_faza' in d.caps), priza: g(/^dedurizator/, c => on(c) && !('ded_faza' in c)), presc: g(/^presiune joasa/, on), casaN: nrc(casaN) ? casaN : undefined, reteaN: nrc(reteaN) ? reteaN : undefined, det: A.filter(d => 'alarm_water' in d.caps) }
+  const G = { presr: g(/^lipsa apa/, on), robinet: g(/^(robinet|vana)\b/, on), pompa: g(/^pompa\b.*\bapa\b/, on), ded: A.find(d => 'ded_faza' in d.caps), priza: g(/^dedurizator/, c => on(c) && !('ded_faza' in c)), presc: g(/^presiune joasa/, on), casaN: nrc(casaN) ? casaN : undefined, reteaN: nrc(reteaN) ? reteaN : undefined, det: A.filter(d => 'alarm_water' in d.caps) }; for (const k in ROLURI) if (dis[k] === '-') G[k] = undefined; else if (dis[k]) G[k] = A.find(d => d.id === dis[k]) || G[k]; return G
 }
 export const areApa = G => !!(G.robinet || G.pompa) && [G.presr, G.robinet, G.pompa, G.ded || G.priza, G.presc].filter(Boolean).length >= 2;
 // Where the regeneration is: { k: stage, i, t: seconds in it, d: its usual length, L: all stages in their order } or null

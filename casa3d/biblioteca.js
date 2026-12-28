@@ -1,10 +1,10 @@
 // The user's own furniture and objects: .glb or .gltf files kept only on this device (IndexedDB, next to the car model), listed in the catalogue.
 // A piece in the plan points to its model by the content of the file, so the same file added on another device fits the same plan.
-import * as T from 'three'; import { MOBILA } from './modele.js'; import { cu } from './modelul.js';
+import * as T from 'three'; import { MOBILA, TIP } from './modele.js'; import { cu } from './modelul.js';
 export const PROPRII = 'Biblioteca mea', LIM = 60e6; const E = e => /\.(glb|gltf)$/i.test(e), M = new Map();
 export const eProprie = k => /^lib:/.test(k), lista = () => cu('readonly', s => s.get('lib')).then(x => x || []).catch(() => []);
 const scrieLista = L => cu('readwrite', s => s.put(L, 'lib')), intrare = q => [q.nume, q.grup || PROPRII, q.k, q.s, { r: q.r || 0, lib: 1 }];
-export async function registra() { for (const k of Object.keys(MOBILA)) if (eProprie(k)) delete MOBILA[k]; for (const q of await lista()) MOBILA[q.k] = intrare(q) }
+export async function registra() { for (const k of Object.keys(MOBILA)) if (eProprie(k)) { delete MOBILA[k]; delete TIP[k] } for (const q of await lista()) MOBILA[q.k] = TIP[q.k] = intrare(q) } // TIP: a device can look like it too
 // what a plan needs and this device does not have: shown as a plain box of the same size
 export const lipsuri = plan => { const L = []; for (const m of [...plan.etaje.flatMap(e => e.mobila || []), ...(plan.extMobila || [])]) if (eProprie(m.m) && (!MOBILA[m.m] || MOBILA[m.m][4].lipsa)) { if (!L.includes(m.m)) L.push(m.m); MOBILA[m.m] ??= [m.nm || 'Model lipsă', 'Modele care lipsesc aici', m.m, [...m.s], { r: 0, lib: 1, lipsa: 1 }] } return L };
 async function deschide({ fis, main }) {
@@ -22,11 +22,11 @@ export async function adauga(files, pas) {
   for (const { f, p } of P) { pas?.(++i, P.length, f.name); try {
     if (f.size > LIM) throw new Error('are peste 60 MB'); const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '', main = p.slice(dir.length), fis = { [main]: await f.arrayBuffer() }; if (/\.gltf$/i.test(main)) { let j; try { j = JSON.parse(new TextDecoder().decode(fis[main])) } catch { throw new Error('nu este un .gltf valid') } for (const u of [...(j.buffers || []), ...(j.images || [])].map(x => x.uri).filter(u => u && !/^data:/.test(u))) { const n = decodeURIComponent(u).replace(/^\.\//, ''), q = F.find(x => x.p === dir + n) || F.find(x => x.p.split('/').pop() === n.split('/').pop()); if (!q) throw new Error(`îi lipsește fișierul ${n}; alege folderul întreg`); fis[n] = await q.f.arrayBuffer() } }
     const k = 'lib:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', fis[main]))].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join(''); if (L.some(q => q.k === k)) { rau.push([f.name, 'este deja în bibliotecă']); continue } const q = await deschide({ fis, main }), parinte = dir.split('/').filter(Boolean).pop(), mb = Object.values(fis).reduce((n, b) => n + b.byteLength, 0) / 1e6; await cu('readwrite', s => s.put({ fis, main }, k)); M.set(k, Promise.resolve(q));
-    const e = { k, nume: nume(p).slice(0, 60), grup: parinte ? nume(parinte + '.x').slice(0, 40) : PROPRII, s: marime(q.s), r: 0, n: q.n, mb: +mb.toFixed(2), autor: q.autor }; L.push(e); await scrieLista(L); MOBILA[k] = intrare(e); puse.push(e) } catch (x) { rau.push([f.name, /quota/i.test(x.name + x.message) ? 'browserul nu mai are loc' : pluta(x.message)]) } }
+    const e = { k, nume: nume(p).slice(0, 60), grup: parinte ? nume(parinte + '.x').slice(0, 40) : PROPRII, s: marime(q.s), r: 0, n: q.n, mb: +mb.toFixed(2), autor: q.autor }; L.push(e); await scrieLista(L); MOBILA[k] = TIP[k] = intrare(e); puse.push(e) } catch (x) { rau.push([f.name, /quota/i.test(x.name + x.message) ? 'browserul nu mai are loc' : pluta(x.message)]) } }
   return { puse, rau }
 }
-export async function schimba(k, o) { const L = await lista(), q = L.find(q => q.k === k); if (!q) return; Object.assign(q, o); await scrieLista(L); MOBILA[k] = intrare(q); return q }
-export async function sterge(k) { await scrieLista((await lista()).filter(q => q.k !== k)); await cu('readwrite', s => s.delete(k)); M.delete(k); delete MOBILA[k] }
+export async function schimba(k, o) { const L = await lista(), q = L.find(q => q.k === k); if (!q) return; Object.assign(q, o); await scrieLista(L); MOBILA[k] = TIP[k] = intrare(q); return q }
+export async function sterge(k) { await scrieLista((await lista()).filter(q => q.k !== k)); await cu('readwrite', s => s.delete(k)); M.delete(k); delete MOBILA[k]; delete TIP[k] }
 // The whole library in one file, for another device: a line of JSON with the sizes, then the files one after another.
 export async function exporta() { const L = await lista(), cap = [], date = []; for (const q of L) { const x = await cu('readonly', s => s.get(q.k)); if (!x) continue; cap.push({ ...q, main: x.main, f: Object.entries(x.fis).map(([n, b]) => (date.push(b), [n, b.byteLength])) }) } return new Blob([JSON.stringify({ casa3d: 'biblioteca', v: 1, L: cap }) + '\n', ...date], { type: 'application/octet-stream' }) }
 export async function importa(f) {
