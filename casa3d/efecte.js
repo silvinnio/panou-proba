@@ -1,8 +1,8 @@
 // How the house shows what is going on: warm floor, air that comes in through the door, waves of the assisted ventilation, marks on doors.
 // Light and thin things laid over the picture; every style can be swapped in Settings. Knows the plan, knows nothing about Homey.
-import * as T from 'three'; import { poly, middle, at, inside } from './geom.js';
+import * as T from 'three'; import { poly, middle, at, inside, unire, box, area } from './geom.js';
 import { STILURI, PALETE, IMPLICIT } from './stiluri.js'; export { STILURI, PALETE, IMPLICIT };
-import * as NOI from './efecte2.js'; const { NE, C, hazard, CAP, VS, ZG } = NOI;
+import { Ecrane } from './ecran.js'; import * as NOI from './efecte2.js'; const { NE, C, hazard, CAP, VS, ZG } = NOI;
 const PODEA = CAP + ZG + `vec3 celule(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 8., b = 8., c = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); float d = length(g + vec2(hz(i + g), hz(i + g + 17.)) - f); if (d < a) { b = a; a = d; c = hz(i + g + 3.); } else if (d < b) b = d; } return vec3(b - a, c, a); }
 uniform vec4 m[${NE}]; uniform int n; uniform int fel; uniform vec3 s;
 float margine(vec2 p) { float d = 99.; for (int i = 0; i < ${NE}; i++) { if (i >= n) break; vec2 A = m[i].xy, e = m[i].zw - A, q = p - A; d = min(d, length(q - e * clamp(dot(q, e) / dot(e, e), 0., 1.))); } return d; }
@@ -38,7 +38,7 @@ void main() { vec2 p = v, q = p - s.xy; float r = length(q), an = atan(q.y, q.x)
   float u = .55 + .45 * sin(t * 4.2), l = smoothstep(.045, .0, abs(d)), gl = exp(-abs(d) * (d > 0. ? 9. : 13.)); c = mix(c, vec3(1., .16, .1), clamp(l * (.7 + .3 * u) + gl * .6 * u, 0., 1.)); o = max(o, l * (.65 + .35 * u) + gl * .55 * u);
   o = min(1., o) * ascuns(); if (o < .005) discard; gl_FragColor = vec4(c, o); }`;
 export class Efecte {
-  constructor(casa) { this.casa = casa; this.o = { ...IMPLICIT }; this.L = []; this.com = { t: { value: 0 }, tD: { value: null }, res: { value: new T.Vector2(1, 1) }, real: { value: 0 } }; this.usa = new Map(); this.er = new Map() }
+  constructor(casa) { this.casa = casa; this.o = { ...IMPLICIT }; this.L = []; this.com = { t: { value: 0 }, tD: { value: null }, res: { value: new T.Vector2(1, 1) }, real: { value: 0 } }; this.usa = new Map(); this.er = new Map(); this.tv = new Ecrane(this) }
   set(o) { Object.assign(this.o, o); this.cheie = null; this.usa.forEach(q => this.#stinge(q)); this.usa.clear() }
   get cul() { return (PALETE[this.o.paleta] || PALETE.calde)[1] }
   mat(...a) { return this.#mat(...a) } pune(...a) { return this.#pune(...a) }
@@ -74,14 +74,28 @@ export class Efecte {
     if (!P) { const a = this.#aparat(id), [x, z] = a ? [a[0], a[1]] : [c.r[0] + .3, mz]; P = [{ x, z, l: .25 }, { x: mx, z: mz, l }] } const q = P.at(-2), [x, z] = this.#capat(c, q.x, q.z); if (Math.hypot(x - mx, z - mz) > .3) P.push({ x, z, l }); return P
   }
   #vartej(c, cul) { const [mx, mz] = middle(c), a = c.r[2] * .36, b = c.r[3] * .36, P = []; for (let i = 0; i <= 26; i++) { const u = i / 26 * 2.4 * Math.PI * 2, k = 1 - .62 * i / 26; P.push({ x: mx + Math.cos(u) * a * k, z: mz + Math.sin(u) * b * k, l: .16 }) } return this.#linii(P, 0, cul, c.e, 4, 1.3, 2.1) }
+  // Rooms led by one thermostat are one surface: the walls between them are left out, so one effect runs over all of them.
+  #comune(L) {
+    const K = this.casa, G = new Map(), o = []; for (const [id, q] of L) { const c = K.cam[id]; if (!c || !K.G[c.e]) continue; if (!q.g) { o.push([c, q]); continue } const k = [q.tip, q.g, c.e].join('|'); if (!G.has(k)) { G.set(k, []); o.push(G.get(k)) } G.get(k).push([c, q]) }
+    return o.flatMap(x => { if (!Array.isArray(x[0])) return [x]; if (x.length === 1) return x; const q = x[0][1], R = x.map(y => ({ p: poly(y[0]), c: [y[0]] })); for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const u = unire(R[i].p, R[j].p); if (u) { R[i].p = u; R[i].c.push(...R[j].c); R.splice(j, 1); j = i } } R.sort((a, b) => Math.abs(area(b.p)) - Math.abs(area(a.p)));
+      return R.map(({ p, c }) => [c.length === 1 ? c[0] : { id: c.map(a => a.id).join('+'), e: c[0].e, r: box(p), poly: p, goluri: c.flatMap(a => a.goluri || []), grup: c.map(a => a.id), sursa: q.g }, q]) })
+  }
+  #sursa(c) { if (!c.grup) return this.#aparat(c.id); for (const id of [...new Set([c.grup.includes(c.sursa) ? c.sursa : c.grup[0], ...c.grup])]) { const a = this.#aparat(id); if (a) return a } return null }
+  // The air of a group: from the thermostat to the farthest room, then one branch for every room not reached yet
+  #ramuri(c, din) {
+    if (!c.grup) return [this.#trasVent(c.id, din)]; const K = this.casa, G = new Set(c.grup), s = G.has(c.sursa) ? c.sursa : c.grup[0], V = new Map([[s, []]]), Q = [s]; for (let i = 0; i < Q.length; i++) for (const t of K.treceri[c.e] || []) { const n = t.a === Q[i] ? t.b : t.b === Q[i] ? t.a : null; if (n && !V.has(n) && K.cam[n] && !K.cam[n].out) { V.set(n, [...V.get(Q[i]), { id: n, prin: t }]); Q.push(n) } }
+    const F = [...G].filter(id => V.get(id)?.length).sort((a, b) => V.get(b).length - V.get(a).length), pe = new Set([s]), R = [], pct = (id, m = .8) => { const q = K.cam[id], [x, z] = middle(q); return { x, z, l: Math.min(m, this.#lat(q)) } }; for (const id of F) { if (pe.has(id)) continue; const D = V.get(id); let k = D.length; while (k && !pe.has(D[k - 1].id)) k--; const de = k ? D[k - 1].id : s, P = []; if (!R.length) { const a = this.#aparat(s); if (a) P.push({ x: a[0], z: a[1], l: .25 }) } P.push(pct(de)); for (const q of D.slice(k)) { P.push({ x: q.prin.x, z: q.prin.z, l: Math.min(.55, q.prin.w * .36) }, pct(q.id)); pe.add(q.id) } const q = P.at(-2), m = P.at(-1), [x, z] = this.#capat(K.cam[id], q.x, q.z); if (Math.hypot(x - m.x, z - m.z) > .3) P.push({ x, z, l: m.l }); R.push(P) }
+    return R.length ? R : [this.#trasVent(s, null)]
+  }
+  #contur(c, cul) { const P = poly(c), o = area(P) > 0 ? 1 : -1, m = new T.MeshBasicMaterial({ color: cul, transparent: true, opacity: .9, toneMapped: false }), pos = []; P.forEach((A, i) => { const B = P[(i + 1) % P.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l < .3) return; const nx = -(B[1] - A[1]) / l * o, nz = (B[0] - A[0]) / l * o, [a, b, d, e] = [[A, .135], [B, .135], [B, .205], [A, .205]].map(([q, k]) => [q[0] + nx * k, 0, q[1] + nz * k]); pos.push(...a, ...b, ...d, ...a, ...d, ...e) }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); m.side = T.DoubleSide; m.depthWrite = false; m.depthTest = !this.casa.real; const q = this.#pune(g, m, c.e, 3); q.position.y = .09; return q }
   // rooms: id -> { ef: [{ tip: cald | rece | aer | vent | asist, din }] }. Built again only when something changed.
   camere(rooms) {
     const K = this.casa, O = this.o, L = Object.entries(rooms).flatMap(([id, r]) => (r.ef || []).map(q => [id, q])), ch = JSON.stringify([K.stamp, O, L, L.some(([, q]) => q.tip === 'aer') && K.usi.map(u => +!!u.deschis)]); if (ch === this.cheie) return this.L.length > 0; this.cheie = ch; this.L.forEach(o => this.#stinge(o)); this.L = []; const pune = o => o && this.L.push(...[o].flat()), W = this.cul, plin = new Set();
-    for (const [id, q] of L) {
-      const c = K.cam[id]; if (!c || !K.G[c.e]) continue;
-      if (q.tip === 'cald' || q.tip === 'rece') { const s = O.cald, col = W[q.tip]; if (NOI.cald[s]) { const a = this.#aparat(id); pune(NOI.cald[s](this, c, col, a && [a[0], a[1]], q.tip === 'rece')); continue } if (s === 'abur') { const a = this.#aparat(id), [mx, mz] = middle(c), [x, z, r, w] = a || [mx, mz, 0], g = new T.PlaneGeometry(Math.min(1.9, Math.max(1.1, w || 1.3)), 1.75), o = this.#pune(g, this.#mat(ABUR, VS, col), c.e, 5); o.position.set(x, .95, z); o.rotation.y = r; pune(o) } else if (s === 'contur') continue; else if (s !== 'mic') pune(this.#podea(c, { podea: 0, serpentina: 1, margine: 2, jar: 5 }[s] ?? 0, col)) }
+    for (const [c, q] of this.#comune(L)) {
+      const id = c.id;
+      if (q.tip === 'cald' || q.tip === 'rece') { const s = O.cald, col = W[q.tip]; if (NOI.cald[s]) { const a = this.#sursa(c); pune(NOI.cald[s](this, c, col, a && [a[0], a[1]], q.tip === 'rece')); continue } if (s === 'abur') { const a = this.#sursa(c), [mx, mz] = middle(c), [x, z, r, w] = a || [mx, mz, 0], g = new T.PlaneGeometry(Math.min(1.9, Math.max(1.1, w || 1.3)), 1.75), o = this.#pune(g, this.#mat(ABUR, VS, col), c.e, 5); o.position.set(x, .95, z); o.rotation.y = r; pune(o) } else if (s === 'contur') pune(this.#contur(c, q.tip === 'rece' ? '#6fc3ff' : '#ff9a3d')); else if (s !== 'mic') pune(this.#podea(c, { podea: 0, serpentina: 1, margine: 2, jar: 5 }[s] ?? 0, col)) }
       if (q.tip === 'aer') { const s = O.aer; if (s === 'mic') continue; const t = this.#trasAer(id), [mx, mz] = middle(c); if (NOI.aer[s] && t) { const k = t.usa.join(); if (s === 'front' || !plin.has(k)) pune(NOI.aer[s](this, c, W.aer, t)); plin.add(k); continue } if (s === 'unda' || !t) { pune(this.#podea(c, 3, W.aer, t ? t.usa : [mx, mz], Math.max(2, Math.hypot(c.r[2], c.r[3]) * .4))); continue } const k = t.usa.join(); if (s === 'ceata') { if (!plin.has(k)) pune(this.#banda(t.P.map(p => ({ ...p, l: p.l * 1.25 })), W.aer, t.e, 'ceata')); plin.add(k); continue } pune(this.#linii(t.P, s === 'fire' ? 0 : 1, W.aer, t.e, plin.has(k) ? 6 : s === 'fire' ? 11 : 13, .35, 1.7)); plin.add(k) }
-      if (q.tip === 'vent' || q.tip === 'asist') { const s = O.vent; if (s === 'mic') continue; if (NOI.vent[s]) { const a = this.#aparat(id); pune(NOI.vent[s](this, c, W.vent, this.#trasVent(id, q.din), a && [a[0], a[1]])); continue } if (s === 'cercuri') { const a = this.#aparat(id); pune(this.#podea(c, 4, W.vent, a ? [a[0], a[1]] : null, Math.max(2, Math.hypot(c.r[2], c.r[3]) * .42))) } else if (s === 'vartej') pune(this.#vartej(c, W.vent)); else { const P = this.#trasVent(id, q.din); pune(s === 'linii' ? this.#linii(P.map(p => ({ ...p, l: Math.min(.34, p.l) })), 2, W.vent, c.e, 3, 1.1, 1.1) : this.#banda(s === 'curent' ? P.map((p, i) => ({ ...p, l: p.l * (.7 + .5 * i / P.length) })) : P, W.vent, c.e, s === 'curent' && s)) } }
+      if (q.tip === 'vent' || q.tip === 'asist') { const s = O.vent; if (s === 'mic') continue; const D = this.#ramuri(c, q.din); if (NOI.vent[s]) { const a = this.#sursa(c); for (const P of s === 'bule' ? D : [D[0]]) pune(NOI.vent[s](this, c, W.vent, P, a && [a[0], a[1]])); continue } if (s === 'cercuri') { const a = this.#sursa(c); pune(this.#podea(c, 4, W.vent, a ? [a[0], a[1]] : null, Math.max(2, Math.hypot(c.r[2], c.r[3]) * .42))) } else if (s === 'vartej') pune(this.#vartej(c, W.vent)); else for (const P of D) pune(s === 'linii' ? this.#linii(P.map(p => ({ ...p, l: Math.min(.34, p.l) })), 2, W.vent, c.e, 3, 1.1, 1.1) : this.#banda(s === 'curent' ? P.map((p, i) => ({ ...p, l: p.l * (.7 + .5 * i / P.length) })) : P, W.vent, c.e, s === 'curent' && s)) }
     }
     return this.L.length > 0
   }
@@ -102,7 +116,7 @@ export class Efecte {
   foaie(open) { return this.o.usi === 'foaie' && open ? this.cul.deschis : null }
   get pulsuri() { return this.o.usi === 'puls' && [...this.usa.keys()].some(u => u.panaLa) }
   // the plan was drawn again: what hung on it is gone with it
-  uita() { this.L.forEach(o => this.#stinge(o)); this.L = []; this.usa.forEach(o => this.#stinge(o)); this.usa.clear(); this.er.forEach(o => this.#stinge(o)); this.er.clear(); this.cheie = null }
+  uita() { this.L.forEach(o => this.#stinge(o)); this.L = []; this.usa.forEach(o => this.#stinge(o)); this.usa.clear(); this.er.forEach(o => this.#stinge(o)); this.er.clear(); this.tv.uita(); this.cheie = null }
   tick(t, now) { this.com.t.value = t % 3600; if (this.o.usi === 'puls') for (const [u, o] of this.usa) { const r = (u.panaLa - now) / 6000; if (r <= 0) { this.#stinge(o); this.usa.delete(u) } else o.material.uniforms.k.value = this.o.putere * Math.min(1, r * 3) * (.55 + .45 * Math.sin(t * 6)) } }
   ecran(R, cadru) { R.getDrawingBufferSize(this.com.res.value); this.com.real.value = cadru?.a.depthTexture ? 1 : 0; this.com.tD.value = cadru?.a.depthTexture || null }
 }

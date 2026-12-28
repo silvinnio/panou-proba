@@ -3,12 +3,13 @@ import * as T from 'three'; import { MOBILA } from './modele.js'; import { piesa
 const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), cm = v => Math.round(v * 100), PRIMELE = ['Bar și dining', 'Module pentru living', 'Living', 'Loc de mâncat', 'Dormitor', 'Bucătărie', 'Baie', 'Birou'];
 const intrari = () => [...Object.entries(GATA).map(([id, [m, nume, g, s, p, cul]]) => ({ id, m, nume, g, s, p, cul })), ...Object.entries(MOBILA).filter(([, v]) => !v[4]?.lipsa).map(([k, v]) => ({ id: k, m: k, nume: v[0], g: v[1], s: v[3], lib: !!v[4]?.lib }))];
 // One small renderer for all the pictures; it lives while the catalogue is open.
-class Atelier {
+export class Atelier {
   constructor() {
     const R = this.R = new T.WebGLRenderer({ antialias: true, alpha: true }), S = this.S = new T.Scene(); this.C = new T.PerspectiveCamera(30, 1, .05, 120); R.setClearAlpha(0);
     if (stare.real) { R.toneMapping = T.ACESFilmicToneMapping; const pm = new T.PMREMGenerator(R); this.env = pm.fromScene(new RoomEnvironment(), .03); S.environment = this.env.texture; S.environmentIntensity = .75; pm.dispose() } else S.add(new T.HemisphereLight('#fff6ec', '#6a6470', 2.2));
     const d = new T.DirectionalLight('#fff4e4', stare.real ? 2 : 1.7); d.position.set(3, 5, 4); S.add(d); this.vechi = stare.ready; stare.ready = () => { this.vechi?.(); this.nou?.() }; this.inv = new T.Matrix4()
   }
+  grup(g, s = [1, 1, 1]) { if (this.g) { this.S.remove(this.g); free(this.g) } this.gata = 1; this.g = g; this.s = s; this.S.add(g); return g } // anything ready-made
   pune(x) { if (this.g) { this.S.remove(this.g); free(this.g) } const s = [...x.s], p = { ...implicit(x.m), ...x.p }; LIPITE[x.m]?.(s, p); this.gata = 0; this.g = piesa(x.m, s, x.cul, () => { this.gata = 1; this.nou?.() }, PAR[x.m] ? p : undefined); this.S.add(this.g); this.s = s; return this.g }
   // u = turn, v = height of the look; the piece fills the picture
   poza(cv, u, v, k = 1) {

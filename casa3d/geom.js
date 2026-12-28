@@ -161,3 +161,13 @@ export function canat(o, ux, uz, t) {
 export const DESCHIS = { usa: 77, dubla: 77, fereastra: 46, fus: 77 }; // degrees, when nothing is chosen
 // 'st' or 'dr' as seen from inside, for the hinges ('bal') and for the half that moves ('jum'), and back
 export const parteV = (c, ce) => (ce === 'bal' ? -c.k : c.jum) === c.zi ? 'dr' : 'st', punePV = (c, v) => (v === 'dr' ? c.zi : -c.zi) * c.su;
+
+// Open spaces of a floor: room id -> the rooms that are one space with it (itself included, the largest first). Found by itself where there is no wall
+// between them; a room with `spatiu` set is in the space of that name, and '' keeps it alone.
+export function spatii(e, W = walls(e.camere, e.h, e.pereti)) {
+  const T = new Map(e.camere.map(c => [c.id, c.id])), cap = i => { while (T.get(i) !== i) i = T.get(i); return i }, leg = (a, b) => { if (T.has(a) && T.has(b)) T.set(cap(a), cap(b)) }, C = new Map(e.camere.map(c => [c.id, c])), auto = i => C.get(i) && C.get(i).spatiu === undefined, K = {};
+  for (const w of W) if (w.fel === 'fara' && w.t === 0) for (const p of w.parti) if (p.poz && p.neg && auto(p.poz) && auto(p.neg)) leg(p.poz, p.neg);
+  for (const u of e.usi || []) if (u.tip === 'deschis') { const n = nearWall(W, u.x, u.z), p = n?.w.parti.find(p => n.s >= p.a && n.s <= p.b); if (p?.poz && p.neg && auto(p.poz) && auto(p.neg)) leg(p.poz, p.neg) }
+  for (const c of e.camere) if (c.spatiu) { if (K[c.spatiu]) leg(c.id, K[c.spatiu]); else K[c.spatiu] = c.id }
+  const G = {}, R = new Map(); for (const c of e.camere) (G[cap(c.id)] ??= []).push(c); for (const L of Object.values(G)) { L.sort((a, b) => b.r[2] * b.r[3] - a.r[2] * a.r[3]); for (const c of L) R.set(c.id, L) } return R
+}

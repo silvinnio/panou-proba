@@ -16,6 +16,7 @@ export function poza(k, gata) {
   if (!foaie) { foaie = new Image(); foaie.src = './real/t/piatra.webp' } foaie.decode().then(() => { g.drawImage(foaie, i % 4 * N, (i >> 2) * N, N, N, 0, 0, N, N); t.needsUpdate = true; gata?.() }, () => { }); return t
 }
 // Lays the stone in tiles. m = a material whose picture is `poza(k)`; the pattern is set out from the middle of the room, as a tiler does.
+// or, in an open space, from the middle of its largest room, so the joints run on from one room into the next.
 export function dale(m, k, d, [x, z, w, h], real) {
   const o = { ...DALA, ...d }, a = m.onBeforeCompile, fara = o.mod === 'intreg', U = { dDim: { value: new T.Vector4(Math.max(3, o.l) / 100, Math.max(3, o.w) / 100, fara ? 0 : Math.max(0, o.rost) / 2000, PIATRA[k][2]) }, dOr: { value: new T.Vector3(x + w / 2, z + h / 2, o.mod === 'romb' ? Math.SQRT1_2 : 1) }, dMod: { value: fara ? -1 : o.mod === 'jumatate' ? .5 : o.mod === 'treime' ? 1 / 3 : 0 }, dRo: { value: new T.Color(o.culr) }, dLu: { value: o.lum ? real ? 1.1 : .8 : 0 } };
   m.onBeforeCompile = s => { a(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDl;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDl = (modelMatrix * vec4(position, 1.)).xyz;');
