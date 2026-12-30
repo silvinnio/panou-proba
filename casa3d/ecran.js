@@ -3,7 +3,7 @@
 import * as T from 'three'; import { poly, inside } from './geom.js'; import { CAP, VS } from './efecte2.js';
 const FEL = { program: -1, peisaj: 0, meci: 1, stiri: 2, film: 3, desene: 4, toate: 5 };
 const SCENE = `uniform float fel, f0, asp; float hs(float n) { return fract(sin(n * 78.233 + 1.7) * 43758.5453); }
-float care(float s) { return fel > -.5 ? fel : floor(hs(floor(s / 6.) + f0) * 4.999); }
+float care(float s) { return fel > 4.5 ? floor(mod(s * .1, 5.)) : fel > -.5 ? fel : floor(hs(floor(s / 6.) + f0) * 4.999); }
 vec3 ton(float c) { return c < .5 ? vec3(.62, .6, .55) : c < 1.5 ? vec3(.3, .72, .38) : c < 2.5 ? vec3(.35, .5, .95) : c < 3.5 ? vec3(.8, .5, .28) : vec3(.9, .6, .75); }`;
 const ECRAN = CAP + SCENE + `
 vec3 peisaj(vec2 p, float s) { vec3 c = mix(vec3(1., .66, .36), vec3(.2, .44, .82), smoothstep(.35, 1., p.y)); vec2 q = p - vec2(asp * .7 - s * .02, .72); c += vec3(1., .85, .5) * (smoothstep(.1, .085, length(q)) + .35 * exp(-length(q) * 5.));
@@ -17,13 +17,11 @@ vec3 stiri(vec2 p, float s) { vec3 c = mix(vec3(.05, .12, .34), vec3(.12, .4, .8
 vec3 film(vec2 p, float s) { vec3 c = mix(vec3(.1, .06, .1), vec3(.32, .16, .1), p.y * .8); for (int i = 0; i < 9; i++) { float f = float(i), r = .07 + .1 * hs(f + 4.); vec2 q = vec2(mod(asp * hs(f * 2.) + s * (.03 + .05 * hs(f)), asp + .4) - .2, .2 + .6 * hs(f * 7. + 1.)); float d = length(p - q); c += mix(vec3(1., .6, .25), vec3(.4, .6, 1.), step(.65, hs(f * 9.))) * (.3 * smoothstep(r, r * .85, d) + .12 * smoothstep(r * .25, 0., abs(d - r))) * (.7 + .3 * sin(s + f)); }
   float hx = p.x - asp * (.42 + .1 * sin(s * .25)); float um = smoothstep(.02, -.01, length(vec2(hx / .2, (p.y - .08) / .4)) - 1.) + smoothstep(.02, -.01, length(vec2(hx / .085, (p.y - .56) / .12)) - 1.); c = mix(c, vec3(.04, .03, .05), min(1., um)); return c * step(.11, p.y) * step(p.y, .89); }
 vec3 desene(vec2 p, float s) { vec2 q = p - vec2(asp * .5, .42); float a = atan(q.y, q.x) + s * .3; vec3 c = mix(vec3(.35, .75, 1.), vec3(.55, .87, 1.), step(.5, fract(a * 1.273))); c = mix(c, vec3(.42, .8, .35), step(p.y, .2 + .05 * sin(p.x * 5. + s * 1.4))); float b = abs(sin(s * 2.4)), x = asp * (.5 + .3 * sin(s * .7)); vec2 z = p - vec2(x, .32 + .34 * b); z.y *= 1. + .25 * smoothstep(.25, 0., b); c = mix(c, vec3(.1), smoothstep(.17, .163, length(z))); c = mix(c, vec3(1., .78, .15), smoothstep(.157, .15, length(z))); for (int i = -1; i < 2; i += 2) { vec2 e = z - vec2(.055 * float(i), .035); c = mix(c, vec3(1.), smoothstep(.042, .036, length(e))); c = mix(c, vec3(.08), smoothstep(.02, .015, length(e - vec2(.012 * sin(s), 0.)))); } return mix(c, vec3(.8, .15, .2), step(length(z - vec2(0., -.03)), .085) * step(z.y, -.05)); }
-void main() { float s = t + f0 * 7., c = care(s); vec2 p = vec2(v.x * asp, v.y); vec3 q; float m = 0.;
-  if (fel > 4.5) { // all of them together: two on the upper row, three on the lower one, thin black lines between
-    float sus = step(.42, v.y), n = mix(3., 2., sus), i = floor(v.x * n), a = asp / n / (sus > .5 ? .58 : .42); vec2 z = vec2(fract(v.x * n), sus > .5 ? (v.y - .42) / .58 : v.y / .42); c = sus > .5 ? i + 1. : i < .5 ? 0. : i + 2.; p = vec2(z.x * asp, z.y); if (a < asp * .75) p.x = (z.x - .5) * a + asp * .5; vec2 l = min(z, 1. - z); m = step(min(l.x * a, l.y), .018); }
-  q = c < .5 ? peisaj(p, s) : c < 1.5 ? meci(p, s) : c < 2.5 ? stiri(p, s) : c < 3.5 ? film(p, s) : desene(p, s); q *= 1. - m;
+void main() { float s = t + f0 * 7., c = care(s); vec2 p = vec2(v.x * asp, v.y); vec3 q;
+  q = c < .5 ? peisaj(p, s) : c < 1.5 ? meci(p, s) : c < 2.5 ? stiri(p, s) : c < 3.5 ? film(p, s) : desene(p, s);
   if (ascuns() < .5) discard; vec2 e = min(v, 1. - v); gl_FragColor = vec4(q * (.82 + .18 * smoothstep(0., .12, min(e.x, e.y))), 1.); }`;
 // the light it throws: the colour of the picture, never a flash
-const LUCE = CAP + SCENE + 'void main() { float s = t + f0 * 7.; vec3 c = fel > 4.5 ? vec3(.62, .62, .6) : ton(care(s)); vec2 q = vec2((v.x - .5) * 2., 1. - v.y); float o = smoothstep(1., .15, length(q * vec2(.95 / (.45 + .55 * q.y), 1.))) * .34 * (.86 + .1 * sin(s * 1.7) + .04 * sin(s * 5.3)) * smoothstep(0., .06, q.y) * k * ascuns(); if (o < .004) discard; gl_FragColor = vec4(c, o); }';
+const LUCE = CAP + SCENE + 'void main() { float s = t + f0 * 7.; vec3 c = ton(care(s)); vec2 q = vec2((v.x - .5) * 2., 1. - v.y); float o = smoothstep(1., .15, length(q * vec2(.95 / (.45 + .55 * q.y), 1.))) * .34 * (.86 + .1 * sin(s * 1.7) + .04 * sin(s * 5.3)) * smoothstep(0., .06, q.y) * k * ascuns(); if (o < .004) discard; gl_FragColor = vec4(c, o); }';
 
 // where the glass is: rays from the front, on a grid; what lies as deep as the middle belongs to the screen. [x, y, w, h, z] in the axes of the model
 function sticla(p, [w, h]) {

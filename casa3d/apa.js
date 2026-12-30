@@ -6,6 +6,8 @@ const care = t => { const n = norm(t); return /invers/.test(n) ? 'spalare' : /sa
 export const ceas = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` };
 // The parts whose device can be chosen by hand, and the alarms of the installation itself: [name, sign, how serious by itself, what to do, is it on?]
 export const ROLURI = { presr: 'Presostat rețea', robinet: 'Robinet general', pompa: 'Pompă de presiune', ded: 'Dedurizator, etapele', priza: 'Dedurizator, priza', presc: 'Presostat casă', reteaN: 'Presiunea din rețea, în bar', casaN: 'Presiunea din casă, în bar' };
+// The pieces one may not have, and what may be called otherwise: [name, the devices that can play it, always there?]
+export const PIESE_APA = { retea: ['Rețeaua orașului', [], 1], presr: ['Presostat rețea', ['presr', 'reteaN']], robinet: ['Robinet general', ['robinet']], rezervor: ['Rezervor', []], pompa: ['Pompă de presiune', ['pompa']], dedurizator: ['Dedurizator', ['ded', 'priza']], presc: ['Presostat casă', ['presc', 'casaN']], casa: ['Casa', [], 1] };
 export const ALARME = {
   retea: ['Rețeaua orașului nu are apă', 'A10', 'critic', 'Casa mai are apă doar cât ține rezervorul.', S => S.retea === false, 'presr'],
   pompa: ['Pompa este oprită', 'A10', 'critic', 'Casa nu are presiune. Pornește pompa dacă nu ai oprit-o tu.', S => S.alim === false, 'pompa'],
@@ -46,9 +48,9 @@ export function starea(G, vars, acum) {
   if (necun.length) { n += ` Nu știu acum: ${necun.join(', ')}.`; r ||= 'at' } if (G.ded?.caps.alarm_dedurizator === true && G.ded.available !== false) { n += ' Dedurizatorul cere o verificare.'; r ||= 'at' } return { ...S, t, n, r };
 }
 // The parts: name, its device, what it says now, what one should know about it
-export function piese(G, S) {
+export function piese(G, S, q) {
   const st = (v, a, b) => v == null ? 'necunoscut' : v ? a : b, w = S.W == null ? '' : `${S.W.toLocaleString('ro', { maximumFractionDigits: S.W < 10 ? 1 : 0 })} W`, d = G.ded?.caps, u = G.det.filter(x => x.available === false).length;
-  return {
+  const P = {
     retea: ['Rețeaua orașului', 'Orașul', G.presr || G.reteaN, st(S.retea, 'are apă', 'fără apă'), S.retea === false, 'Nu are senzor propriu. Starea vine de la presostatul următor.'],
     presr: ['Presostat rețea', 'Rețea', G.presr || G.reteaN, st(S.retea, 'peste 0,5 bar', 'sub 0,5 bar'), S.retea === false, 'Este un contact: spune doar dacă rețeaua are cel puțin 0,5 bar.'],
     robinet: ['Robinet general', 'Robinet', G.robinet, st(S.robinet, 'deschis', 'închis'), S.robinet === false, 'Poziția este cea raportată de robinet, nu una măsurată.'],
@@ -57,5 +59,5 @@ export function piese(G, S) {
     dedurizator: ['Dedurizator', 'Dedurizator', G.ded || G.priza, S.f ? `etapa ${S.e.i + 1} din 4` : d ? 'așteaptă' : st(G.priza?.caps.onoff ?? null, 'alimentat', 'fără curent'), d?.alarm_dedurizator === true, ''],
     presc: ['Presostat casă', 'Presiune casă', G.presc || G.casaN, st(S.joasa == null ? null : !S.joasa, 'peste 2 bar', 'sub 2 bar'), S.joasa === true && !S.f, 'Este un contact cu prag la 2 bar. Cei 3 bar sunt reglajul pompei, nu o măsurătoare.'],
     casa: ['Casa', 'Casa', null, S.ud.length ? 'inundație' : S.casa ? 'primește apă' : S.alim === false ? 'fără presiune' : 'nu consumă', S.ud.length > 0, `${G.det.length} ${G.det.length === 1 ? 'detector' : 'detectoare'} de apă: ${S.ud.length ? `ude: ${S.ud.length}` : 'toate uscate'}${u ? `, ${u} fără legătură` : ''}.`],
-    canal: ['Canal', 'Canal', null, S.can === 'curge' ? 'primește apa din regenerare' : 'uscat', false, 'Aici ajunge apa din regenerare.'] }
+    canal: ['Canal', 'Canal', null, S.can === 'curge' ? 'primește apa din regenerare' : 'uscat', false, 'Aici ajunge apa din regenerare.'] }; for (const [k, n] of Object.entries(q?.nume || {})) if (P[k]) P[k][0] = P[k][1] = n; return P
 }

@@ -2,7 +2,7 @@
 // Light and thin things laid over the picture; every style can be swapped in Settings. Knows the plan, knows nothing about Homey.
 import * as T from 'three'; import { poly, middle, at, inside, unire, box, area } from './geom.js';
 import { STILURI, PALETE, IMPLICIT } from './stiluri.js'; export { STILURI, PALETE, IMPLICIT };
-import { Ecrane } from './ecran.js'; import * as NOI from './efecte2.js'; const { NE, C, hazard, CAP, VS, ZG } = NOI;
+import { Ecrane } from './ecran.js'; import { Jocuri } from './joc.js'; import * as NOI from './efecte2.js'; const { NE, C, hazard, CAP, VS, ZG } = NOI;
 const PODEA = CAP + ZG + `vec3 celule(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 8., b = 8., c = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); float d = length(g + vec2(hz(i + g), hz(i + g + 17.)) - f); if (d < a) { b = a; a = d; c = hz(i + g + 3.); } else if (d < b) b = d; } return vec3(b - a, c, a); }
 uniform vec4 m[${NE}]; uniform int n; uniform int fel; uniform vec3 s;
 float margine(vec2 p) { float d = 99.; for (int i = 0; i < ${NE}; i++) { if (i >= n) break; vec2 A = m[i].xy, e = m[i].zw - A, q = p - A; d = min(d, length(q - e * clamp(dot(q, e) / dot(e, e), 0., 1.))); } return d; }
@@ -38,7 +38,7 @@ void main() { vec2 p = v, q = p - s.xy; float r = length(q), an = atan(q.y, q.x)
   float u = .55 + .45 * sin(t * 4.2), l = smoothstep(.045, .0, abs(d)), gl = exp(-abs(d) * (d > 0. ? 9. : 13.)); c = mix(c, vec3(1., .16, .1), clamp(l * (.7 + .3 * u) + gl * .6 * u, 0., 1.)); o = max(o, l * (.65 + .35 * u) + gl * .55 * u);
   o = min(1., o) * ascuns(); if (o < .005) discard; gl_FragColor = vec4(c, o); }`;
 export class Efecte {
-  constructor(casa) { this.casa = casa; this.o = { ...IMPLICIT }; this.L = []; this.com = { t: { value: 0 }, tD: { value: null }, res: { value: new T.Vector2(1, 1) }, real: { value: 0 } }; this.usa = new Map(); this.er = new Map(); this.tv = new Ecrane(this) }
+  constructor(casa) { this.casa = casa; this.o = { ...IMPLICIT }; this.L = []; this.com = { t: { value: 0 }, tD: { value: null }, res: { value: new T.Vector2(1, 1) }, real: { value: 0 } }; this.usa = new Map(); this.er = new Map(); this.tv = new Ecrane(this); this.joc = new Jocuri(this) }
   set(o) { Object.assign(this.o, o); this.cheie = null; this.usa.forEach(q => this.#stinge(q)); this.usa.clear() }
   get cul() { return (PALETE[this.o.paleta] || PALETE.calde)[1] }
   mat(...a) { return this.#mat(...a) } pune(...a) { return this.#pune(...a) }
@@ -116,7 +116,7 @@ export class Efecte {
   foaie(open) { return this.o.usi === 'foaie' && open ? this.cul.deschis : null }
   get pulsuri() { return this.o.usi === 'puls' && [...this.usa.keys()].some(u => u.panaLa) }
   // the plan was drawn again: what hung on it is gone with it
-  uita() { this.L.forEach(o => this.#stinge(o)); this.L = []; this.usa.forEach(o => this.#stinge(o)); this.usa.clear(); this.er.forEach(o => this.#stinge(o)); this.er.clear(); this.tv.uita(); this.cheie = null }
+  uita() { this.L.forEach(o => this.#stinge(o)); this.L = []; this.usa.forEach(o => this.#stinge(o)); this.usa.clear(); this.er.forEach(o => this.#stinge(o)); this.er.clear(); this.tv.uita(); this.joc.uita(); this.cheie = null }
   tick(t, now) { this.com.t.value = t % 3600; if (this.o.usi === 'puls') for (const [u, o] of this.usa) { const r = (u.panaLa - now) / 6000; if (r <= 0) { this.#stinge(o); this.usa.delete(u) } else o.material.uniforms.k.value = this.o.putere * Math.min(1, r * 3) * (.55 + .45 * Math.sin(t * 6)) } }
   ecran(R, cadru) { R.getDrawingBufferSize(this.com.res.value); this.com.real.value = cadru?.a.depthTexture ? 1 : 0; this.com.tD.value = cadru?.a.depthTexture || null }
 }

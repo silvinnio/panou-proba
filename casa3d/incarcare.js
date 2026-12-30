@@ -1,6 +1,6 @@
 // The car on the charger: a wall unit on a shelf, a cable to the flap on the left front wing, and what is drawn over them while it charges.
 // The shelf stands on the wall at the left of the car, clear of the windows, near its nose; or where the user puts the shelf from the furniture list.
-import * as T from 'three'; import { poly } from './geom.js'; import { mat } from './real.js'; import { CAP, VS, C, hazard } from './efecte2.js';
+import * as T from 'three'; import { poly } from './geom.js'; import { mat } from './real.js'; import { CAP, VS, C, hazard } from './efecte2.js'; import { partiInc } from './stiluri.js';
 const FLAP = [.4925, .4833, .2172]; // on the car, as shares of its width, height and length
 const GATA = ' o = min(1., o * k) * ascuns(); if (o < .005) discard; gl_FragColor = vec4(c, o); }';
 // light that runs along the cable: a thin core and a soft coat, from the wall to the car
@@ -31,7 +31,7 @@ export class Incarcare {
   // q: { la: plugged in, curge: takes current, soc, kw, rest } or null
   pune(o, q) {
     const K = this.casa, c = o && K.cam[o.i.room], sus = c && !c.out && o.i.poz && o.s && q && !(q.acasa === false && q.fara), kF = sus ? JSON.stringify([K.stamp, o.i.key, !!(q.la && q.acasa !== false), K.real, o.s]) : ''; if (kF !== this.cheieF) { this.uita(); this.cheieF = kF; if (sus) this.#construieste(o, q.la && q.acasa !== false) }
-    const curge = !!(this.fix && this.fir && q.curge), s = K.fx.o.inc, kE = curge ? JSON.stringify([kF, K.fx.o.inc, K.fx.o.paleta, K.fx.o.putere, s === 'ecran' || s === 'tot' ? [q.soc, q.kw, q.rest] : s === 'baterie' ? q.soc : 0]) : ''; if (kE !== this.cheieE) { this.L.forEach(x => this.#gata(x)); this.L = []; this.cheieE = kE; if (curge) this.#efecte(o, q, s) } if (this.led) { this.led.material.color.set(curge ? '#4dff88' : this.fir ? '#ffc04d' : '#6d747c'); this.led.material.emissive?.set(curge ? '#2cff70' : this.fir ? '#ff9a1a' : '#000000') }
+    const curge = !!(this.fix && this.fir && q.curge), s = K.fx.o.inc, kE = curge ? JSON.stringify([kF, K.fx.o.inc, K.fx.o.paleta, K.fx.o.putere, partiInc(s).includes('ecran') ? [q.soc, q.kw, q.rest] : partiInc(s).includes('baterie') ? q.soc : 0]) : ''; if (kE !== this.cheieE) { this.L.forEach(x => this.#gata(x)); this.L = []; this.cheieE = kE; if (curge) this.#efecte(o, q, s) } if (this.led) { this.led.material.color.set(curge ? '#4dff88' : this.fir ? '#ffc04d' : '#6d747c'); this.led.material.emissive?.set(curge ? '#2cff70' : this.fir ? '#ff9a1a' : '#000000') }
     return this.L.length > 0;
   }
   #construieste(o, la) {
@@ -49,7 +49,7 @@ export class Incarcare {
     const cv = new T.CatmullRomCurve3(P, false, 'centripetal'); g.add(new T.Mesh(new T.TubeGeometry(cv, la ? 90 : 140, .0135, 9), m('#15171a', { r: .55 }))); if (la) this.fir = cv; g.traverse(x => { if (x.isMesh) { x.castShadow = K.real; x.receiveShadow = K.real; x.userData.dev = o.i.id } });
   }
   #efecte(o, q, s) {
-    const K = this.casa, X = K.fx, c = K.cam[o.i.room], cul = X.cul.inc, toate = s === 'tot', vr = k => toate || s === k, [w, h, d] = o.s, y0 = .05, soc = Math.max(0, Math.min(1, (q.soc ?? 50) / 100)), pun = (g, fs, vs, u, ord, tol) => { const e = X.pune(g, X.mat(fs, vs, cul, u, { TOL: tol || '.05' }), c.e, ord); this.L.push(e); return e }, laMasina = (e, y) => { e.position.set(o.g.position.x, y, o.g.position.z); e.rotation.y = o.p.rotation.y; return e };
+    const K = this.casa, X = K.fx, c = K.cam[o.i.room], cul = X.cul.inc, L0 = partiInc(s), vr = k => L0.includes(k), [w, h, d] = o.s, y0 = .05, soc = Math.max(0, Math.min(1, (q.soc ?? 50) / 100)), pun = (g, fs, vs, u, ord, tol) => { const e = X.pune(g, X.mat(fs, vs, cul, u, { TOL: tol || '.05' }), c.e, ord); this.L.push(e); return e }, laMasina = (e, y) => { e.position.set(o.g.position.x, y, o.g.position.z); e.rotation.y = o.p.rotation.y; return e };
     if (vr('puls')) { const l = this.fir.getLength(); pun(new T.TubeGeometry(this.fir, 110, .02, 8), PULS, VS, { lung: { value: l }, gros: { value: 0 } }, 5, '.12'); pun(new T.TubeGeometry(this.fir, 110, .075, 10), PULS, VS, { lung: { value: l }, gros: { value: 1 } }, 4, '.12') }
     if (vr('inel')) { const g = new T.PlaneGeometry(w + 2.2, d + 2.2); g.rotateX(-Math.PI / 2); laMasina(pun(g, INEL, VS, { sem: { value: new T.Vector2(w / 2, d / 2) } }, 3, '.3'), y0 + .07) }
     if (vr('baterie')) { const plan = (l, a) => { const g = new T.PlaneGeometry(l, a); return g }; for (const k of [-1, 1]) { const g = plan(d * .86, h * .34); g.rotateY(k * Math.PI / 2); if (k > 0) { const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setX(i, 1 - U.getX(i)) } g.translate(k * (w / 2 + .012), 0, 0); laMasina(pun(g, BAT, VS, { soc: { value: soc }, fel: { value: 0 } }, 5, '.1'), y0 + h * .45) } const g = plan(d * .42, w * .4); g.rotateX(-Math.PI / 2); g.rotateY(-Math.PI / 2); g.translate(0, 0, -d * .12); laMasina(pun(g, BAT, VS, { soc: { value: soc }, fel: { value: 1 } }, 5, '.1'), y0 + h + .1) }

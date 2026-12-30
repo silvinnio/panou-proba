@@ -214,9 +214,9 @@ export class Comenzi {
   busy(id) { return this.p.get(id)?.st === 'trimis'; }
   #end(id, c, st, keep = 4000) { c.st = st; c.at = this.now(); this.onChange(id, st); this.timer(() => { if (this.p.get(id) === c && c.st === st) { this.p.delete(id); this.onChange(id, ''); } }, keep); }
   async run(dev, want, wait = this.wait) {
-    if (this.busy(dev.id) && want.windowcoverings_state !== 'idle') return 'ocupat'; // Stop always goes through
+    if (this.busy(dev.id) && want.windowcoverings_state !== 'idle' && dev.kind !== 'rulou') return 'ocupat'; // Stop always goes through, and a blind on its way may be sent somewhere else
     for (const [k, v] of Object.entries(want)) if (!mayCommand(dev, k, v)) return 'interzis';
-    const old = this.p.get(dev.id); if (old?.st === 'trimis') old.st = 'inlocuit'; const c = { want, st: 'trimis' }; this.p.set(dev.id, c); this.onChange(dev.id, 'trimis');
+    const old = this.p.get(dev.id); if (old?.st === 'trimis') old.st = 'inlocuit'; const c = { want, st: 'trimis', lin: dev.kind === 'rulou' }; this.p.set(dev.id, c); this.onChange(dev.id, 'trimis');
     this.timer(async () => { // timeout: read again before saying anything
       if (c.st !== 'trimis') return;
       try { const caps = await this.read(dev.id); if (c.st !== 'trimis') return; Object.entries(want).every(([k, v]) => near(caps[k], v)) ? this.#end(dev.id, c, 'confirmat', this.watch) : this.#end(dev.id, c, 'neconfirmat', 8000); }
@@ -231,6 +231,6 @@ export class Comenzi {
     const c = this.p.get(id); if (!c) return;
     const ok = Object.entries(c.want).every(([k, v]) => near(caps[k], v));
     if (c.st === 'trimis' && ok) this.#end(id, c, 'confirmat', this.watch);
-    else if (c.st === 'confirmat' && !ok) this.#end(id, c, 'anulat', 8000);
+    else if (c.st === 'confirmat' && !ok && !c.lin) this.#end(id, c, 'anulat', 8000); // a blind reports the places it passes through
   }
 }

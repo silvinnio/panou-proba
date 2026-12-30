@@ -15,7 +15,7 @@ function scena(fel, stil) {
   if (fel === 'inc') {
     cutie(G, zid, [W, 1.5, .1], [W / 2, .75, -.05]); const g = new T.Group(), p = new T.Group(), V = M('#dfe3e8'), N = M('#23262b'), L = 3.3, w = 1.5, h = 1.15; g.position.set(W / 2, 0, D / 2 + .25); p.position.y = .05; p.rotation.y = -Math.PI / 2; g.add(p); G.add(g);
     cutie(p, V, [w, h * .42, L], [0, h * .42, 0]); cutie(p, N, [w * .84, h * .34, L * .52], [0, h * .78, -.15]); cutie(p, V, [w * .8, .05, L * .46], [0, h * .97, -.15]); for (const x of [-1, 1]) for (const z of [-1, 1]) { const r = new T.Mesh(new T.CylinderGeometry(.26, .26, .2, 20), N); r.rotation.z = Math.PI / 2; r.position.set(x * (w / 2 - .06), .26, z * L * .31); p.add(r) }
-    const I = new Incarcare(K); I.pune({ i: { room: 'c', poz: 1, key: 'm', id: 'm' }, g, p, s: [w, h, L] }, { la: true, curge: true, soc: 62, kw: 7.4, rest: '' }); const sus = ['ecran', 'tot'].includes(stil); cam.position.set(W / 2 + .5, sus ? 2.7 : 3.1, sus ? 7.4 : 6.2); cam.lookAt(W / 2 - .1, sus ? 1 : .6, 1.2)
+    const I = new Incarcare(K); I.pune({ i: { room: 'c', poz: 1, key: 'm', id: 'm' }, g, p, s: [w, h, L] }, { la: true, curge: true, soc: 62, kw: 7.4, rest: '' }); const sus = stil.includes('ecran'); cam.position.set(W / 2 + .5, sus ? 2.7 : 3.1, sus ? 7.4 : 6.2); cam.lookAt(W / 2 - .1, sus ? 1 : .6, 1.2)
   } else if (fel === 'err') {
     const g = new T.Group(), p = new T.Group(); p.position.y = .05; g.position.set(W / 2, 0, D / 2); g.add(p); G.add(g); cutie(p, M('#cfd3d8'), [.5, .5, .4], [0, .25, 0]); fx.erori([{ i: { poz: 1, s: [.5, .5, .4], id: 'd' }, g, p }]); const sus = ['coloana', 'fum', 'inele', 'triunghi', 'flacara', 'semnal'].includes(stil); cam.position.set(W / 2, sus ? 1.9 : 2.7, sus ? 5.9 : 4.8); cam.lookAt(W / 2, sus ? 1.05 : .3, D / 2)
   } else if (fel === 'tv') {
@@ -37,7 +37,7 @@ function scena(fel, stil) {
 const numai = { mic: '#d8872f', fara: '#7b7480' }; // no picture on the house: only the small icon, or nothing
 function doarSemn(g, w, h, stil, t) { g.fillStyle = '#17141a'; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2); const r = h * .27; g.globalAlpha = stil === 'mic' ? .75 + .25 * Math.sin(t * 3) : 1; g.fillStyle = numai[stil]; if (stil === 'mic') { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.fillStyle = '#17141a'; g.beginPath(); g.arc(0, 0, r * .38, 0, 7); g.fill() } else { g.strokeStyle = numai.fara; g.lineWidth = r * .16; g.beginPath(); g.arc(0, 0, r * .8, 0, 7); g.moveTo(-r * .56, r * .56); g.lineTo(r * .56, -r * .56); g.stroke() } g.restore() }
 function casa3(g, w, h, fel, stil, t, acum) {
-  if (stil in numai) return doarSemn(g, w, h, stil, t); if (!STILURI[fel]?.[1][stil]) return; const O = optiuni(), k = fel + stil; let q = S.get(k); const ch = O.paleta + O.putere; if (!q || q.ch !== ch) { if (q) gata(q); q = scena(fel, stil); q.ch = ch; S.set(k, q) }
+  if (stil in numai) return doarSemn(g, w, h, stil, t); if (!STILURI[fel]?.[1][stil.split(',')[0]]) return; const O = optiuni(), k = fel + stil; let q = S.get(k); const ch = O.paleta + O.putere; if (!q || q.ch !== ch) { if (q) gata(q); q = scena(fel, stil); q.ch = ch; S.set(k, q) }
   if (!R) { R = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' }); R.setPixelRatio(1); R.setSize(LAT, INALT, false); R.outputColorSpace = T.SRGBColorSpace; R.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); inchide() }) }
   q.tic?.(t); q.fx.tick(t, acum); q.fx.ecran(R, null); R.render(q.s, q.cam); g.drawImage(R.domElement, 0, 0, w, h);
 }

@@ -24,9 +24,9 @@ export async function schimba(k, o) { const L = await lista(), q = L.find(q => q
 export async function sterge(k) { await scrie((await lista()).filter(q => q.k !== k)); IMAGINI.delete(k); const u = URLURI.get(k); if (u) URL.revokeObjectURL(u); URLURI.delete(k) }
 const b64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob([b])) });
 export async function exporta() { return new Blob([JSON.stringify({ casa3d: 'materiale', v: 1, L: await Promise.all((await lista()).map(async q => ({ ...q, b: await b64(q.b) }))) })], { type: 'application/json' }) }
-export async function importa(f) {
+export async function importa(f, care) {
   let J; try { J = JSON.parse(await f.text()) } catch { } if (J?.casa3d !== 'materiale' || !Array.isArray(J.L)) throw new Error('Nu este un fișier de materiale salvat din această aplicație.'); const L = await lista(); let n = 0;
-  for (const q of J.L) { if (!/^mat:[0-9a-f]{16}$/.test(q.k) || L.some(x => x.k === q.k) || !/^#[0-9a-f]{6}$/i.test(q.cul) || !(q.q > 0 && q.q <= 20)) continue; const b = Uint8Array.from(atob(q.b), c => c.charCodeAt(0)).buffer; try { (await createImageBitmap(new Blob([b]))).close?.() } catch { continue } const x = { k: q.k, nume: String(q.nume || 'Material').slice(0, 60), q: q.q, cul: q.cul, b }; L.push(x); pune(x); n++ } await scrie(L); return n
+  for (const q of J.L) { if (care && !care.includes(q.k) || !/^mat:[0-9a-f]{16}$/.test(q.k) || L.some(x => x.k === q.k) || !/^#[0-9a-f]{6}$/i.test(q.cul) || !(q.q > 0 && q.q <= 20)) continue; const b = Uint8Array.from(atob(q.b), c => c.charCodeAt(0)).buffer; try { (await createImageBitmap(new Blob([b]))).close?.() } catch { continue } const x = { k: q.k, nume: String(q.nume || 'Material').slice(0, 60), q: q.q, cul: q.cul, b }; L.push(x); pune(x); n++ } await scrie(L); return n
 }
 // ---- the page over the editor. o: { esc, folosit: key -> how many places in the plan, schimbat(), ales(k)?, inchis() }
 export function pagina(gazda, o) {
