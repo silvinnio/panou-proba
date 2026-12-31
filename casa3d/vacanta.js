@@ -1,0 +1,46 @@
+// The vacation of the house, kept by the Climate app: now, until a date, over, and the temperature each plan has meanwhile.
+// Asked and saved through the user's own hub app "Panou Casă", as in program.js; nothing is written from here to any other device.
+import { deschide } from './ferestre.js'; import { cutie, intreabaHub, MESAJ, gr } from './program.js';
+const MODURI = ['Automat', 'O zi acasă', 'O zi plecat', 'Somn', 'Vacanță', 'În afara sezonului'], ZI = 864e5;
+// ---- the clock of the house, wherever the phone is
+const parti = (t, tz) => Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t).map(p => [p.type, p.value]));
+export const zidita = (t, tz) => { const p = parti(t, tz); return [`${p.year}-${p.month}-${p.day}`, `${p.hour}:${p.minute}`] };
+const ca = (t, tz) => { const [d, o] = zidita(t, tz); return Date.parse(`${d}T${o}Z`) };
+export const moment = (d, o, tz) => { const w = Date.parse(`${d}T${o}Z`); if (!/^\d{4}-\d\d-\d\d$/.test(d || '') || !/^\d\d:\d\d$/.test(o || '') || !Number.isFinite(w)) return null; let t = w - (ca(w, tz) - w); t = w - (ca(t, tz) - t); return t };
+export const spus = (t, tz) => new Intl.DateTimeFormat('ro', { timeZone: tz || undefined, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t);
+const la = (a, b, v) => Math.min(b, Math.max(a, v)), pas = (v, x) => la(5, 30, x > 0 ? Math.floor(v * 2 + 1 + 1e-6) / 2 : Math.ceil(v * 2 - 1 - 1e-6) / 2), ciudat = v => v < 12 || v > 22;
+
+export async function vacanta(m, id, _c, { grade = false } = {}) {
+  const { esc } = m, box = cutie(m.tot.values()); let V = null, P = [], tz = null, T = {}, are = true, zi = '', o = '18:00', st = 'citesc', er = '', bun = '', sigur = '', scrie = false;
+  const JOS = `${grade ? '<button class="pri" data-pv="ok" disabled>Salvează temperaturile</button>' : ''}<button data-ax>Închide</button>`, nume = p => `${esc(p.name)}${p.type === 'cooling' ? ' (răcire)' : ''}`;
+  const mod = () => P.filter(p => T[p.id] !== p.t), activ = () => V?.mode === 4, pana = () => are ? moment(zi, o, tz) : null, bunP = () => !are || pana() > Date.now() + 18e4 && pana() < Date.now() + 365 * ZI;
+  const rand = p => { const v = T[p.id]; return `<div class="pgr pvr"><span>${nume(p)}</span>${!grade || !scrie ? `<b>${v == null ? 'programul obișnuit' : gr(v)}</b>` : v == null ? `<button data-pv="pune" data-n="${esc(p.id)}">Pune o temperatură</button>` : `<div class="klt"><button data-pv="t-" data-n="${esc(p.id)}" aria-label="${nume(p)}: mai rece cu o jumătate de grad"${v <= 5 ? ' disabled' : ''}>−</button><output>${gr(v)}</output><button data-pv="t+" data-n="${esc(p.id)}" aria-label="${nume(p)}: mai cald cu o jumătate de grad"${v >= 30 ? ' disabled' : ''}>+</button></div><button data-pv="scoate" data-n="${esc(p.id)}" aria-label="${nume(p)}: scoate temperatura de vacanță">✕</button>`}</div>` };
+  const corp = () => {
+    if (st === 'citesc') return '<p class="m" role="status">Citesc din Climate…</p>'; const sus = `${er ? `<p class="err" role="alert">${esc(er)}</p>` : ''}${bun ? `<p role="status">${esc(bun)}</p>` : ''}`; if (!V) return `${sus}<p><button data-pv="iar">Încearcă din nou</button></p>`;
+    const F = P.filter(p => p.on && p.t == null), nu = scrie ? '' : ' disabled', t = pana(), alt = tz && ca(Date.now(), tz) !== ca(Date.now(), null);
+    return `${sus}${scrie ? '' : `<p class="m">${MESAJ.version}</p>`}<p>${activ() ? V.until ? `Vacanță până ${esc(spus(V.until, tz))}, apoi Automat.` : 'Vacanță fără sfârșit ales. Ține până o oprești.' : `Casa este acum pe „${MODURI[V.mode] || V.mode}”.`}</p>${F.length ? `<p class="m">Fără temperatură de vacanță, deci rămân pe programul obișnuit: ${F.map(nume).join(', ')}.</p>` : ''}
+<h3>Până când</h3><div class="ch" role="group" aria-label="Până când">${[[0, 'Fără sfârșit'], [1, 'Mâine'], [3, '3 zile'], [7, 'O săptămână'], [14, 'Două săptămâni']].map(([n, x]) => `<button data-pv="zile" data-n="${n}" aria-pressed="${n ? are && zi === zidita(Date.now() + n * ZI, tz)[0] : !are}"${nu}>${x}</button>`).join('')}</div>${are ? `<div class="pgr"><input type="date" id="pvz" aria-label="Ziua" value="${zi}" min="${zidita(Date.now(), tz)[0]}"${nu}><input type="time" id="pvo" aria-label="Ora" value="${o}"${nu}></div><p class="m">${bunP() ? `Până ${esc(spus(t, tz))}${alt ? ', ora casei' : ''}. Apoi casa trece singură pe Automat.` : 'Alege un moment din viitor, cel mult peste un an.'}</p>` : '<p class="m">Vacanța ține până o oprești tu.</p>'}
+<p class="ch"><button class="pri" data-pv="start"${!scrie || !bunP() || activ() && t === V.until ? ' disabled' : ''}>${sigur === 'start' ? 'Pornește acum' : activ() ? 'Schimbă sfârșitul' : 'Pornește vacanța'}</button>${activ() ? `<button data-pv="stop"${nu}>Oprește vacanța</button>` : ''}</p>
+<h3>Temperaturi în vacanță</h3>${P.map(p => rand(p)).join('')}<p class="m">${grade ? 'Se pot schimba și înainte de plecare. Cât ține vacanța, prezența din camerele cu temperatură de vacanță nu contează.' : 'Ca să le schimbi de aici, pornește din Setări, la „Clima”, schimbarea temperaturilor.'}</p>`
+  };
+  const w = deschide(m, 'Vacanță', corp, JOS), h = w.h, al = () => !h.hidden && h.contains(w.z);
+  const re = () => { if (!al()) return; w.re(); const n = mod().length; if (!n) delete h.dataset.schimbat; const b = h.querySelector('[data-pv=ok]'); if (b) { b.disabled = !n || !scrie || !!st; b.textContent = sigur === 'ok' ? 'Salvează oricum' : 'Salvează temperaturile' } if (st === 'salvez') { for (const x of w.z.querySelectorAll('button,input')) x.disabled = true; w.z.insertAdjacentHTML('afterbegin', '<p class="m" role="status">Se salvează…</p>') } if (er || bun || st) h.firstElementChild.scrollTop = h.scrollTop = 0 };
+  const cere = async (op, x) => { const r = await intreabaHub(m, box, op, x, 45000, '0.0.6'); scrie = r.write === true; return r };
+  const iaV = v => { V = v; if (v.mode === 4) { are = v.until != null; if (are) [zi, o] = zidita(v.until, tz) } };
+  const aduce = async pastrez => { const r = await cere('vacation.get'); tz = r.tz || null; P = r.plans; T = Object.fromEntries(P.map(p => [p.id, pastrez && p.id in T ? T[p.id] : p.t])); if (!zi) zi = zidita(Date.now() + 7 * ZI, tz)[0]; iaV(r.vacation) };
+  const citeste = async () => { st = 'citesc'; er = bun = ''; re(); try { if (!box) throw new Error('Pe Homey lipsește dispozitivul „Panou Casă – mailbox”.'); if (m.offline()) throw new Error('Fără legătură cu Homey.'); await m.asculta([box.id]); await aduce() } catch (e) { er = e.message } st = ''; re() };
+  // Whatever went wrong, what is shown afterwards is read again; a save without an answer is never repeated from here
+  const face = async (f, text) => {
+    if (m.offline()) { er = 'Fără legătură cu Homey. Nimic nu a fost salvat.'; return re() } st = 'salvez'; er = bun = sigur = ''; re();
+    try { await f(); bun = text } catch (e) { er = e.cod === 'mut' ? 'Nu știu dacă s-a salvat: „Panou Casă” nu a răspuns. Am recitit: verifică mai jos.' : e.cod === 'changed' ? 'S-a schimbat între timp din altă parte. Am recitit; verifică mai jos.' : e.message; try { await aduce() } catch { V = null; er = 'Nu știu dacă s-a salvat și nu am putut reciti. Încearcă din nou peste un minut.' } } st = ''; re()
+  };
+  h.onclick = e => {
+    const b = e.target.closest('[data-pv]'); if (!b || b.disabled || !al()) return; const k = b.dataset.pv, i = b.dataset.n; if (k === 'iar') return void citeste(); if (!V || st) return;
+    if (k === 'start') { if (!activ() && sigur !== 'start') { sigur = 'start'; er = ''; bun = `Toată casa trece pe vacanță ${are ? `până ${spus(pana(), tz)}` : 'până o oprești'}. Apasă încă o dată ca să pornească.`; return re() } const u = pana(); return void face(async () => iaV((await cere('vacation.start', { mode: V.mode, end: V.until, until: u })).vacation), u ? 'Vacanța este pusă în Climate, cu sfârșit.' : 'Vacanța este pusă în Climate, fără sfârșit.') }
+    if (k === 'stop') return void face(async () => iaV((await cere('vacation.stop', { mode: V.mode, end: V.until })).vacation), 'Vacanța s-a încheiat. Casa este pe Automat.');
+    if (k === 'ok') { const M = mod(), rau = M.map(p => T[p.id]).find(v => v != null && ciudat(v)); if (rau != null && sigur !== 'ok') { sigur = 'ok'; bun = ''; er = `${gr(rau)} este o temperatură neobișnuită pentru vacanță. Dacă așa vrei, apasă încă o dată „Salvează oricum”.`; return re() } return void face(async () => { for (const p of M) { const r = (await cere('plan.vacation.set', { plan: p.id, rev: p.rev, t: T[p.id] })).plan; P = P.map(q => q.id === r.id ? r : q); T[r.id] = r.t } }, 'Temperaturile de vacanță sunt salvate în Climate.') }
+    er = bun = sigur = ''; if (k === 'zile') { are = +i > 0; if (are) zi = zidita(Date.now() + i * ZI, tz)[0] } else if (!grade) return; else if (k === 'pune') T[i] = 16; else if (k === 'scoate') T[i] = null; else if (k === 't-' || k === 't+') T[i] = pas(T[i], k === 't+' ? 1 : -1); re()
+  };
+  h.onchange = e => { const t = e.target; if (!al() || st || !V) return; if (t.id === 'pvz') zi = t.value; else if (t.id === 'pvo') o = t.value; else return; er = bun = sigur = ''; re() };
+  await citeste()
+}

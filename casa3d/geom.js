@@ -103,11 +103,23 @@ export function locLegate(plan, are, pref) {
   return out
 }
 
-// The part of a room outline that a stair cuts out (convex q), pulled in a little so the hole never touches the edge of the floor.
-export function gol(p, q) {
-  if (area(q) < 0) q = [...q].reverse(); let r = p; q.forEach((A, i) => { const B = q[(i + 1) % q.length], s = v => (B[0] - A[0]) * (v[1] - A[1]) - (B[1] - A[1]) * (v[0] - A[0]), o = []; r.forEach((v, j) => { const w = r[(j + 1) % r.length], a = s(v), b = s(w); if (a >= 0) o.push(v); if (a > 0 !== b > 0 && a !== b) { const t = a / (a - b); o.push([v[0] + (w[0] - v[0]) * t, v[1] + (w[1] - v[1]) * t]) } }); r = o });
-  if (r.length < 3 || Math.abs(area(r)) < .2) return null; const c = r.reduce((s, v) => [s[0] + v[0] / r.length, s[1] + v[1] / r.length], [0, 0]); return r.map(([x, z]) => { const d = Math.hypot(x - c[0], z - c[1]) || 1, k = Math.max(.5, 1 - .09 / d); return [c[0] + (x - c[0]) * k, c[1] + (z - c[1]) * k] })
+// The holes that stairs cut in the floor of a room p: q = convex outlines, they may overlap, reach past a wall or go around a corner of the room.
+// Every hole ends a finger away from the edge of the floor and from the next hole: one that touches or crosses it would make the whole floor wrong.
+const semiplan = (A, B) => v => (B[0] - A[0]) * (v[1] - A[1]) - (B[1] - A[1]) * (v[0] - A[0]);
+const parte = (r, s, semn = 1) => { const o = []; r.forEach((v, j) => { const w = r[(j + 1) % r.length], a = s(v) * semn, b = s(w) * semn; if (a >= 0) o.push(v); if (a > 0 !== b > 0 && a !== b) { const t = a / (a - b); o.push([v[0] + (w[0] - v[0]) * t, v[1] + (w[1] - v[1]) * t]) } }); return curat(o) };
+const sens = q => area(q) < 0 ? [...q].reverse() : q, taiat = (r, q) => q.reduce((o, A, i) => o.length ? parte(o, semiplan(A, q[(i + 1) % q.length])) : o, r);
+const strans = (q, m) => { q = sens(curat(q)); const n = q.length; return n < 3 ? null : q.map((B, i) => { const A = q[(i + n - 1) % n], C = q[(i + 1) % n], d = (P, Q) => { const l = Math.hypot(Q[0] - P[0], Q[1] - P[1]) || 1; return [(Q[0] - P[0]) / l, (Q[1] - P[1]) / l] }, u = d(A, B), v = d(B, C), k = u[0] * v[1] - u[1] * v[0], a = [-u[1], u[0]], b = [-v[1], v[0]], c = 1 + a[0] * b[0] + a[1] * b[1]; return Math.abs(k) < 1e-6 || c < .1 ? [B[0] + a[0] * m, B[1] + a[1] * m] : [B[0] + (a[0] + b[0]) * m / c, B[1] + (a[1] + b[1]) * m / c] }) };
+const ingust = (q, m) => q.reduce((o, A, i) => { const B = q[(i + 1) % q.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, x = -(B[1] - A[1]) / l * m, z = (B[0] - A[0]) / l * m; return o.length ? parte(o, semiplan([A[0] + x, A[1] + z], [B[0] + x, B[1] + z])) : o }, q); // the same, for a convex piece however thin
+// pulled in towards the middle: how every hole was made until 0.10.12. Kept where it is right, so that the saved light of that floor stays good.
+const spreMijloc = r => { const c = r.reduce((s, v) => [s[0] + v[0] / r.length, s[1] + v[1] / r.length], [0, 0]); return r.map(([x, z]) => { const d = Math.hypot(x - c[0], z - c[1]) || 1, k = Math.max(.5, 1 - .09 / d); return [c[0] + (x - c[0]) * k, c[1] + (z - c[1]) * k] }) };
+const peste = (a, b, c, d) => { const s = semiplan(a, b), t = semiplan(c, d); return s(c) > 0 !== s(d) > 0 && t(a) > 0 !== t(b) > 0 }; // two edges cross
+export function goluri(p, Q, fix = [], m = .01) { // fix: holes that are there already
+  const L = fix.map(sens), vechi = new Set; for (let q of Q) { q = sens(q); let R = [q]; for (const g of L) R = R.flatMap(r => { const o = []; g.forEach((A, i) => { const s = semiplan(A, g[(i + 1) % g.length]), f = parte(r, s, -1); if (f.length > 2 && Math.abs(area(f)) > 1e-3) o.push(f); r = parte(r, s); if (r.length < 3 || Math.abs(area(r)) < 1e-3) r = [] }); return o }); if (R.length === 1 && R[0] === q) vechi.add(q); L.push(...R) }
+  const bun = (h, r) => h && area(h) > 0 && Math.abs(area(h)) < Math.abs(area(r)) && h.every((v, i) => inside(p, ...v) && p.every((A, j) => !peste(v, h[(i + 1) % h.length], A, p[(j + 1) % p.length])) && h.every((A, j) => j === i || j === (i + 1) % h.length || i === (j + 1) % h.length || !peste(v, h[(i + 1) % h.length], A, h[(j + 1) % h.length])));
+  return L.slice(fix.length).flatMap(q => { const r = taiat(sens(p), q); if (r.length < 3 || Math.abs(area(r)) < (vechi.has(q) ? .2 : .02)) return []; const h = vechi.has(q) && spreMijloc(r); if (bun(h, r)) return [h]; const k = strans(r, m); if (bun(k, r)) return [k];
+    return bucatiG(p).map(t => taiat(t, q)).filter(t => t.length > 2 && Math.abs(area(t)) > .01).map(t => ingust(sens(curat(t)), m)).filter(t => t.length > 2 && area(t) > .005) })
 }
+const bucatiG = p => { let q = sens(curat(p)).map(v => [...v]); const T = []; for (let n = 0; q.length > 3 && n < 500; n++) { const k = q.findIndex((B, i) => { const A = q[(i + q.length - 1) % q.length], C = q[(i + 1) % q.length], s = [semiplan(A, B), semiplan(B, C), semiplan(C, A)]; return s[0](C) > 1e-9 && !q.some(v => v !== A && v !== B && v !== C && s.every(f => f(v) >= 0)) }); if (k < 0) break; T.push([q[(k + q.length - 1) % q.length], q[k], q[(k + 1) % q.length]]); q.splice(k, 1) } return [...T, q] }; // ears
 // Rooms that light and air reach from this one, because no wall stands between them.
 export const deschise = W => { const M = {}; for (const w of W) if (TREC.has(w.fel) && w.t === 0) for (const p of w.parti) { const c = p.key.split('|')[0].split('+'); for (const a of c) for (const b of c) if (a !== b) (M[a] ??= new Set).add(b) } return M };
 

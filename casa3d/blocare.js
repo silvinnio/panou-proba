@@ -6,7 +6,7 @@ export const pinBun = p => /^\d{4,8}$/.test(p), bun = b => !!b && /^[0-9a-f]{32}
 export async function sigiliu(pin) { const s = hex(crypto.getRandomValues(new Uint8Array(16))); return { s, h: await amprenta(pin, s) } }
 export const potrivit = async (b, pin) => pinBun(pin) && await amprenta(pin, b.s) === b.h;
 // What still works while locked. Anything not listed here does nothing, so a new button is locked until somebody thinks about it.
-const ID = new Set(['al', 'ba', 'bw', 'bm', 'bl', 'bs', 'bp', 'bv', 'bdr', 'vnb', 'bkd', 'li']), DATE = ['c', 'pp', 'st', 'pl', 'go', 'e', 's', 'x', 'cl', 'cs', 'ax', 'ms', 'exp', 'fl', 'crd', 'crn', 'vz', 'kstr', 'kv', 'kx', 'kre', 'mm', 'mp', 'mx'];
+const ID = new Set(['al', 'ba', 'bw', 'bm', 'bl', 'bs', 'bp', 'bv', 'bdr', 'vnb', 'bkd', 'li']), DATE = ['c', 'pp', 'st', 'ste', 'dsf', 'kl', 'dep', 'pl', 'go', 'e', 's', 'x', 'cl', 'cs', 'ax', 'ms', 'exp', 'fl', 'crd', 'crn', 'vz', 'kstr', 'kv', 'kx', 'kre', 'mm', 'mp', 'mx'];
 const voie = b => ID.has(b.id) || b.classList.contains('drp') || DATE.some(k => k in b.dataset) || !!b.dataset.kam, camp = t => 'sl' in t.dataset || ['bkp', 'ci', 'cc', 'q', 'mq', 'mc', 'pf'].includes(t.id);
 export function pazeste(blocat, spune) {
   const stop = e => { e.stopImmediatePropagation(); e.preventDefault() };
