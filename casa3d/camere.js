@@ -19,6 +19,12 @@ export function banda(m, mar, strans) {
 export function improspateaza(m, tot) { // the visible ones, one after another, so the cameras and the phone are not flooded
   M = m; if (document.hidden || m.offline() || W) return; const per = +opt(m.ui).per; for (const d of sloturi(m)) { const s = S(d.id), v = Math.max(s.t, s.incercat || 0); if (s.pus || !(tot ? Date.now() - v > 3e4 : !v || per && Date.now() - v > per * 1000)) continue; s.pus = 1; coada = coada.then(() => document.hidden || W ? null : citeste(d)).finally(() => { s.pus = 0 }) }
 }
+// all the cameras, as a grid, in the panel of the bottom bar; each picture is asked for once when the panel opens, then at the chosen interval
+export function grila(m) {
+  M = m; const C = camere(m), per = Math.max(60, +opt(m.ui).per || 300) * 1000; if (!C.length) return '<p class="m">Homey nu are nicio cameră cu imagine pe care să o pot citi.</p>';
+  if (!document.hidden && !m.offline() && !W) for (const d of C) { const s = S(d.id); if (s.pus || s.lucru || Date.now() - Math.max(s.t, s.incercat || 0) < per) continue; s.pus = 1; coada = coada.then(() => document.hidden || W || !document.querySelector('#fo .kgr') ? null : citeste(d)).finally(() => { s.pus = 0 }) }
+  return `<div class="kgr">${C.map(d => { const s = S(d.id), n = m.esc(m.nume(d)), a = misca(d); return `<button class="kam${a ? ' misca' : ''}" data-kam="${m.esc(d.id)}" aria-label="Camera ${n}${a ? ', mișcare acum' : ''}${s.er ? ', fără imagine' : ''}">${s.mic ? `<img src="${s.mic}" alt="">` : m.svgIcon('camera')}${s.er ? '<i>!</i>' : ''}<span>${n}</span></button>` }).join('')}</div><p><button data-kal>Alege camerele de pe ecran</button></p>`
+}
 // ---- the picture inside the window of a camera chosen on the map
 export function inFisa(m, d) { M = m; const s = S(d.id); if (!eCamera(d)) return ''; if (!s.lucru && Date.now() - Math.max(s.t, s.incercat || 0) > 2e4) setTimeout(() => citeste(d)); return `<button class="kfi" data-kam="${m.esc(d.id)}" aria-label="Deschide imaginea mare">${s.mic ? `<img src="${s.mic}" alt="Imaginea camerei">` : `<span class="m">${s.er ? m.esc(s.er) : 'Aduc imaginea…'}</span>`}</button><p><button data-kam="${m.esc(d.id)}">Imagine mare</button>${d.video?.length ? ` <button data-kam="${m.esc(d.id)}" data-kv class="pri">Video live</button>` : ''}</p>` }
 // ---- the big window
