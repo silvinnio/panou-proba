@@ -2,7 +2,7 @@
 // Reads only. Commands: the water valve and the pump, and those go through act() in app.js, which asks every time and re-reads the state first.
 import { norm, energie, esteContor, mayCommand } from './reguli.js'; import { esteCentrala } from './stari.js'; import { aduna, areApa, starea, piese, etapa, ceas, FAZE, ROLURI, ALARME, alarmeApa } from './apa.js'; import { NIVEL, optiuni, poza, semn, animeaza } from './alarme.js'; import { Schema } from './apa_schema.js';
 const X = '<button class="x" data-x aria-label="Închide">✕</button>', num = v => typeof v === 'number' && Number.isFinite(v), hm = t => new Date(t).toLocaleTimeString('ro', { hour: '2-digit', minute: '2-digit' });
-export const NUME = { apa: 'Apă', centrala: 'Centrală', curent: 'Curent', retea: 'Homey și rețea', probleme: 'Probleme', siguranta: 'Siguranță' };
+export const NUME = { apa: 'Apă', centrala: 'Centrală', curent: 'Energie', retea: 'Homey și rețea', probleme: 'Probleme', siguranta: 'Siguranță' };
 const rau = (a, b) => a === 'rau' || b === 'rau' ? 'rau' : a || b || '';
 export class Tehnica {
   constructor(m) { this.m = m; this.ist = {}; this.gr = 'apa'; this.ved = 'schema'; this.piesa = ''; this.sc = null; this.placi = { t: 0 } }
@@ -50,6 +50,7 @@ export class Tehnica {
     const { esc, nr } = this.m(); if (P.length < 3) return `<h4>${esc(n)}</h4><p class="m">Homey nu are încă destule valori.</p>`; const a = P[0][0], b = P.at(-1)[0], V = P.map(p => p[1]), M0 = Math.max(...V), m0 = Math.min(...V), jos = u === 'W' ? 0 : Math.floor(m0 - Math.max(1, (M0 - m0) * .15)), sus = Math.max(M0, jos + (u === 'W' ? 20 : 2)), y = v => (92 - (v - jos) / (sus - jos) * 84).toFixed(1), x = t => ((t - a) / (b - a || 1) * 300).toFixed(1), d = P.map(p => `${x(p[0])},${y(p[1])}`).join('L'), vf = P.find(p => p[1] === M0), z = u === '%' || u === '°C' ? 1 : 0;
     return `<h4>${esc(n)}, ultimele 24 h</h4><div class="grf"><span>${nr(sus, 0)} ${u}</span><svg class="gr" viewBox="0 0 300 96" preserveAspectRatio="none" role="img" aria-label="${esc(n)}: între ${nr(m0, z)} și ${nr(M0, z)} ${u}"><path d="M0 92H300M0 50H300M0 8H300" stroke="var(--ln)" vector-effect="non-scaling-stroke"/><path d="M0,92L${d}L300,92Z" fill="#ffb35c" opacity=".22"/><path d="M${d}" fill="none" stroke="#ffb35c" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><span>${nr(jos, 0)} ${u}</span></div><small class="ore"><span>${hm(a)}</span><span>vârf ${nr(M0, z)} ${u} la ${hm(vf[0])}</span><span>${hm(b)}</span></small>`;
   }
+  grafic(g) { return this.#grafic(g) }
   #istoric(k) {
     const { esc } = this.m(), I = this.ist[k]; this.citeste(k); if (!I || I.asteapta && !I.G.length && !I.J.length) return '<p class="m" role="status">Citesc istoricul din Homey…</p>'; let zi = ''; return `${I.G.map(g => this.#grafic(g)).join('')}<h4>Ultimele schimbări</h4>${I.J.length ? I.J.map(j => { const z = new Date(j.t).toLocaleDateString('ro', { day: 'numeric', month: 'long' }), a = z !== zi ? `<p class="ziua">${z}</p>` : ''; zi = z; return `${a}<div class="rd pt${j.r ? ' alarma' : ''}"><b>${esc(j.x)}</b><span>${hm(j.t)}</span></div>` }).join('') : '<p class="m">Nicio schimbare notată de Homey.</p>'}${I.lipsa ? `<p class="m">${I.lipsa === 1 ? 'Un istoric nu a putut fi citit' : `${I.lipsa} istorice nu au putut fi citite`}: dispozitivul nu îl păstrează sau lipsește dreptul „Citește istoricul”.</p>` : ''}`;
   }

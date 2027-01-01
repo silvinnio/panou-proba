@@ -1,0 +1,15 @@
+// The search of the editor: one box that finds anything drawn or not yet drawn, on every floor. Self-contained: it gets the list and gives back the choice.
+import { potrivit, simplu } from './cauta.js';
+const MAXR = 60, e = (t, o = {}) => Object.assign(document.createElement(t), o);
+let cutie = null;
+export const inchideCautarea = () => { cutie?.remove(); cutie = null };
+// L = [{ n name, f what it is, u where, nou: not on the map yet }]; the best names first
+export function gaseste(L, q) { const s = simplu(q).trim(); if (!s) return []; const loc = x => { const n = simplu(x.n); return n.startsWith(s) ? 0 : n.includes(s) ? 1 : potrivit(x.n, q) ? 2 : 3 }; return L.filter(x => potrivit(`${x.n} ${x.f} ${x.u} ${x.a || ''}`, q)).map(x => [loc(x), x]).sort((a, b) => a[0] - b[0] || !!a[1].nou - !!b[1].nou || a[1].n.localeCompare(b[1].n, 'ro', { numeric: true })).map(x => x[1]) }
+export function cautaInEditor(L, ales, q0 = '') {
+  inchideCautarea(); const inainte = document.activeElement; cutie = e('div', { id: 'cauta', className: 'ced' }); cutie.setAttribute('role', 'dialog'); cutie.setAttribute('aria-label', 'Caută în casă'); cutie.innerHTML = '<div><header><input type="search" autocomplete="off" placeholder="Dispozitiv, mobilă, ușă, cameră…" aria-label="Caută în casă"><button type="button" aria-label="Închide">✕</button></header><p class="m" role="status"></p><ul></ul></div>';
+  const i = cutie.querySelector('input'), u = cutie.querySelector('ul'), st = cutie.querySelector('p'), gata = () => { inchideCautarea(); inainte?.isConnected && inainte.focus?.({ preventScroll: true }) }; i.value = q0;
+  const scrie = () => { const R = gaseste(L, i.value); st.textContent = !i.value.trim() ? 'Caută pe toate etajele, și în ce nu e încă pe hartă.' : !R.length ? 'Nimic cu acest nume.' : R.length > MAXR ? `${R.length} găsite. Primele ${MAXR} sunt aici, scrie mai mult din nume.` : R.length === 1 ? 'Un rezultat' : `${R.length} rezultate`; u.textContent = ''; for (const x of R.slice(0, MAXR)) { const li = e('li'), b = e('button', { type: 'button' }); b.append(e('b', { textContent: x.n }), e('span', { textContent: `${x.f} · ${x.u}` })); if (x.nou) b.append(e('em', { textContent: 'Pune pe hartă' })); b.onclick = () => { gata(); ales(x) }; li.append(b); u.append(li) } };
+  i.oninput = scrie; for (const n of ['click', 'pointerdown', 'mousedown', 'change', 'input', 'keyup']) cutie.addEventListener(n, v => { v.stopPropagation(); if (n === 'click' && (v.target === cutie || v.target.closest('header button'))) gata() });
+  cutie.addEventListener('keydown', v => { v.stopPropagation(); const B = [...u.querySelectorAll('button')], k = B.indexOf(document.activeElement); if (v.key === 'Escape') gata(); else if (v.key === 'Enter' && v.target === i) { v.preventDefault(); B[0]?.click() } else if (v.key === 'ArrowDown') { v.preventDefault(); B[Math.min(B.length - 1, k + 1)]?.focus() } else if (v.key === 'ArrowUp') { v.preventDefault(); k > 0 ? B[k - 1].focus() : i.focus() } });
+  document.body.append(cutie); scrie(); i.focus()
+}

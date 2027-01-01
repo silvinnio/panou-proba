@@ -51,3 +51,4 @@ function bife() {
   }
 }
 new MutationObserver(bife).observe(document.body, { childList: true, subtree: true });
+export { potrivit, simplu };

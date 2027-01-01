@@ -6,6 +6,7 @@ export const cutie = tot => [...tot].find(d => d.driver === CUTIE && CERE in d.c
 export const MESAJ = {
   no_climate: 'Aplicația Climate nu este instalată sau este oprită.', no_plan: 'Planul nu mai există în Climate.', changed: 'Planul a fost schimbat între timp din altă parte. L-am recitit; modificările tale nu au fost salvate.', version: 'Versiunea asta de Climate nu a fost verificată pentru salvare. Schimbă setarea în Climate.',
   not_ready: 'Climate încă pornește. Încearcă din nou peste un minut.', not_editable: 'Programul acestui plan se poate schimba doar în Climate.', no_presence: 'Prezența nu este configurată în Climate pentru acest plan.', bad_schedule: 'Programul nu este valid.', bad_temperature: 'Temperatura nu este validă.', bad_date: 'Sfârșitul ales nu este valid.',
+  no_query: 'Climate a răspuns doar pentru ultimele ore, nu pentru ziua cerută. Spune-i lui Claude: istoricul pe zile are nevoie de altă cale.', no_room: 'Camera nu mai există în Climate.', too_big: 'Ziua are prea multe date ca să fie trimisă.', bad_answer: 'Climate a răspuns altfel decât mă așteptam.', bad_request: 'Ziua cerută nu este valabilă.',
   mismatch: 'Climate a primit salvarea, dar arată altceva. Verifică valorile de mai jos.', unknown: 'Climate nu a confirmat salvarea. Am recitit planul: verifică valorile de mai jos.', timeout: 'Climate nu a răspuns.'
 };
 class Eroare extends Error { constructor(cod, t) { super(t); this.cod = cod } }
