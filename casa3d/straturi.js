@@ -1,5 +1,6 @@
 // The bottom bar: the live word under each layer button, and the panel with the list of the shown layer. Only reads; commands stay in app.js.
 // x = { L, dev, tot, esc, nr, nume, stare, rows, row, roomName, rooms, plan, et, areTermo, clima, asc, W, put, mayCommand, armat, offline, camere, grila, temp, E, energieH }
+import { comenzi } from './muzica.js';
 const num = v => typeof v === 'number' && Number.isFinite(v), pl = (n, una, multe) => `${n} ${n === 1 ? una : multe}`;
 const gr = (L, x) => { const m = Math.round(Math.min(...L)), M = Math.round(Math.max(...L)); return m === M ? `${m}°` : `${m}–${M}°` };
 const vii = (x, f) => x.L(d => d.room && !x.asc.has(d.id) && f(d));
@@ -46,7 +47,7 @@ const P = {
   },
   muz(x) {
     const B = vii(x, d => d.kind === 'boxa'), c = B.filter(d => d.available && d.caps.speaker_playing === true), p = d => [d.caps.speaker_track, d.caps.speaker_artist].filter(Boolean).join(' · ');
-    return `${cap('Muzică')}<p class="m">${c.length ? c.map(d => `${x.esc(x.roomName(d.room))}${p(d) ? `: ${x.esc(p(d))}` : ''}`).join('<br>') : 'Nu cântă nimic acum.'}</p>${B.length ? x.rows([...B]) : '<p class="m">Nicio boxă pusă pe hartă. O adaugi din camera ei, cu „Alege dispozitivele”.</p>'}`
+    return `${cap('Muzică')}<p class="m">${c.length ? c.map(d => `${x.esc(x.roomName(d.room))}${p(d) ? `: ${x.esc(p(d))}` : ''}`).join('<br>') : 'Nu cântă nimic acum.'}</p>${comenzi(x)}${B.length ? `<h3>Boxe</h3>${x.rows([...B])}` : '<p class="m">Nicio boxă pusă pe hartă. O adaugi din camera ei, cu „Alege dispozitivele”.</p>'}`
   },
   cam: x => `${cap('Camere')}${x.grila()}`,
   sig(x) {

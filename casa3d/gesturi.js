@@ -32,6 +32,7 @@ export class Gesturi {
   #arata(P, sigur) { this.P = P; this.semn.hidden = !P; this.semn.classList.toggle('fix', !!sigur); this.plaseaza() }
   plaseaza() { if (this.semn.hidden || !this.P) return; const v = this.P.clone().project(this.C); this.semn.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px)` }
   #jos(e) {
+    if (this.casa.peste) return;
     if (this.mod === 'casa' || this.casa.peste || e.pointerType === 'mouse' && e.button) return; this.pt.set(e.pointerId, [e.clientX, e.clientY]); this.v = null; this.h0 = this.O.target.y; this.misc = false;
     if (this.pt.size === 1) { this.a = [e.clientX, e.clientY]; this.P = this.#pivot(...this.a) } else if (this.pt.size === 2) { this.#doua0(); this.semn.hidden = true }
   }
